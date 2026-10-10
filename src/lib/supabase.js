@@ -1,5 +1,4 @@
 import { createClient } from '@supabase/supabase-js'
-import { DEMO_EVENTS } from '../data/events'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://ejetranfckepyrjmiwye.supabase.co'
 const supabaseAnonKey =
@@ -123,7 +122,7 @@ export function normalizeDatabaseEvent(row, hostingGroup) {
 
 /**
  * Fetches all published, unblocked events from Supabase.
- * Gracefully falls back to local DEMO_EVENTS if offline or if fetch fails.
+ * Returns honest error without falling back to demo data.
  */
 export async function fetchLiveEvents() {
   try {
@@ -141,18 +140,18 @@ export async function fetchLiveEvents() {
       .order('starts_at', { ascending: true })
 
     if (error) {
-      console.warn('[CampusPulse] Supabase fetch error, using fallback demo data:', error.message)
-      return { events: DEMO_EVENTS, isLive: false, error: error.message }
+      console.error('[CampusPulse] Supabase fetch error:', error.message)
+      return { events: [], error: error.message }
     }
 
     if (!data || data.length === 0) {
-      return { events: [], isLive: true, error: null }
+      return { events: [], error: null }
     }
 
     const normalized = data.map((row) => normalizeDatabaseEvent(row, row.hosting_groups))
-    return { events: normalized, isLive: true, error: null }
+    return { events: normalized, error: null }
   } catch (err) {
-    console.warn('[CampusPulse] Network exception, using fallback demo data:', err)
-    return { events: DEMO_EVENTS, isLive: false, error: err.message }
+    console.error('[CampusPulse] Network exception:', err)
+    return { events: [], error: err.message || 'Failed to connect to Supabase' }
   }
 }

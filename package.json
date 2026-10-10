@@ -7,8 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "test": "node verify-milestone.js && node test-supabase-fetch.js",
+    "test": "node verify-milestone.js && node test-supabase-fetch.js && node verify-database-milestone.js",
     "test:supabase": "node test-supabase-fetch.js",
+    "test:security": "node verify-database-milestone.js",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -120,9 +120,9 @@ CREATE TABLE IF NOT EXISTS public.moderation_actions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   
   -- Enforces that while event_id exists, it must belong to the same organization.
-  -- ON DELETE SET NULL ensures audit record is preserved if the event is permanently deleted.
+  -- ON DELETE SET NULL (event_id) ensures audit record and organization_id are preserved if the event is permanently deleted.
   CONSTRAINT fk_moderation_event_org FOREIGN KEY (event_id, organization_id)
-    REFERENCES public.events(id, organization_id) ON DELETE SET NULL
+    REFERENCES public.events(id, organization_id) ON DELETE SET NULL (event_id)
 );
 
 -- Indexes for performance

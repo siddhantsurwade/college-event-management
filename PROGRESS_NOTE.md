@@ -57,23 +57,76 @@
 
 ---
 
-## 3. Frontend Live Integration (`src/lib/supabase.js`)
+## 3. Frontend Live Integration & Honest Error Handling
 
-1. **Client Setup:** Initialized via `@supabase/supabase-js` with environment variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) in `.env`.
-2. **Graceful Fallback:** If network fails or offline, automatically and silently falls back to local `DEMO_EVENTS`.
-3. **Data Normalization:** Converts database snake_case fields, timestamps, and relational `hosting_groups` joins into the frontend component contract.
-4. **Visual Styling Integrity:** Category badge colors and gradient themes remain strictly within the frontend code (no Tailwind classes in the database).
+1. **Client Setup:** Initialized via `@supabase/supabase-js` using ONLY the project URL and publishable key (`sb_publishable_Xh_lG8jfn7YdGp6bKhW6sQ_-84jY6EK`). Confirmed that NO secret or service-role key exists in the client configuration.
+2. **Honest Connection Error & Retry Flow:** Removed silent fallback to `DEMO_EVENTS`. If the database connection fails, the frontend displays an honest error screen detailing the connection error alongside a "Retry Connection" button.
+3. **Empty Database Handling:** When the database returns zero events, the frontend displays the clean empty state (`isCatalogEmpty = true`) with "No Events Currently Scheduled" rather than silently substituting demo events.
+4. **Data Normalization:** Converts database snake_case fields, timestamps, and relational `hosting_groups` joins into the frontend component contract.
+5. **Visual Styling Integrity:** Category badge colors and gradient themes remain strictly within the frontend code (no Tailwind classes stored in the database).
 
 ---
 
-## 4. Verification & Testing Results
+## 4. Comprehensive Verification Results
 
-- **Automated Behavioral Suite (`verify-milestone.js`):** 37/37 checks passed.
-- **Live Supabase API & Security Query (`test-supabase-fetch.js`):**
-  - Returned exactly 6 public events.
-  - Returned 0 draft events (verified RLS blocks draft).
-  - Returned 0 blocked events (verified RLS blocks blocked).
-- **Linter (`npm run lint`):** 0 warnings, 0 errors across 14 files (Oxlint).
-- **Production Build (`npm run build`):** Succeeded in 177ms.
-- **Vite Dev Server:** Running smoothly on port 5173.
+### Check 1: Direct ID & Slug Retrieval of Draft/Blocked Events (Public Client)
+- **Draft Event (`unapproved-draft-seminar-2026` / `c0000000-0000-0000-0000-000000000098`):**
+  - Direct UUID query returned: **0 rows**.
+  - Direct slug query returned: **0 rows**.
+- **Blocked Event (`policy-violating-gathering-2026` / `c0000000-0000-0000-0000-000000000099`):**
+  - Direct UUID query returned: **0 rows**.
+  - Direct slug query returned: **0 rows**.
+
+### Check 2: Visitor & Signed-in User Write Protection (INSERT, UPDATE, DELETE)
+- **Visitor (`anon` public client):**
+  - `INSERT` on `events`: Denied with error `42501` (`permission denied for table events`).
+  - `UPDATE` on `events`: Denied with error `42501` (`permission denied for table events`).
+  - `DELETE` on `events`: Denied with error `42501` (`permission denied for table events`).
+  - `INSERT` on `organizations`: Denied with error `42501` (`permission denied for table organizations`).
+  - `INSERT` on `hosting_groups`: Denied with error `42501` (`permission denied for table hosting_groups`).
+- **Ordinary Signed-in User (`authenticated` role):**
+  - Evaluated via PostgreSQL internal permission catalog `has_table_privilege('authenticated', ...)`:
+    - `events` INSERT / UPDATE / DELETE: **`false`** / **`false`** / **`false`**.
+    - `organizations` INSERT: **`false`**.
+    - `hosting_groups` INSERT: **`false`**.
+
+### Check 3: Privacy of Admin Assignments & Moderation Records
+- Querying `organization_admins` via public client: Denied with error `42501` (`permission denied for table organization_admins`).
+- Querying `group_admins` via public client: Denied with error `42501` (`permission denied for table group_admins`).
+- Querying `moderation_actions` via public client: Denied with error `42501` (`permission denied for table moderation_actions`).
+- Authenticated role SELECT privilege on all 3 tables: **`false`**.
+
+### Check 4: Audit Preservation on Permanent Event Deletion
+- Inserted temporary test event (`e0000000-0000-0000-0000-000000000099`) and linked moderation action (`f0000000-0000-0000-0000-000000000099`, action: `'delete'`).
+- Executed permanent deletion of the temporary event from `events`.
+- Identified and fixed constraint syntax: updated composite FK to `ON DELETE SET NULL (event_id)` so PostgreSQL 17 zeroes `event_id` while preserving `organization_id NOT NULL`.
+- Inspected moderation record:
+  - `target_event_id`: **`e0000000-0000-0000-0000-000000000099`** (Preserved).
+  - `organization_id`: **`a0000000-0000-0000-0000-000000000001`** (Preserved).
+  - `event_id`: **`null`** (Set to null as intended).
+  - `action`: **`delete`** (Preserved).
+  - `reason`: **`Temporary test audit preservation check`** (Preserved).
+- Cleaned up temporary moderation record. Existing event count remains 8, moderation count remains 1.
+
+### Check 5: Live Database Reading vs Local Demo Data
+- Inserted dynamic probe marker event into Supabase: `[PROBE] Dynamic Supabase Connection Marker Event` (`supabase-live-probe-marker-2026`).
+- Queried via public client API: Returned 7 events, including the live probe marker (not present in `src/data/events.js`).
+- Deleted probe marker from database: Queried again, count immediately returned to 6 events.
+
+### Check 6: Client Key Security Confirmation
+- Inspected `.env`, `.env.example`, and frontend bundles.
+- Verified that only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (modern publishable key format `sb_publishable_...`) are used.
+- Verified that NO secret or service-role keys are present in the repository or browser environment.
+
+---
+
+## 5. Automated Test Suite & Code Quality
+
+- **Behavioral & Router Checks (`verify-milestone.js`):** 37/37 passed.
+- **Supabase Live Public Query (`test-supabase-fetch.js`):** Passed (6/6 public events, 0 leaks).
+- **Client Security & RLS Tests (`verify-database-milestone.js`):** 12/12 passed.
+- **All-in-one Test (`npm test`):** Runs all 3 test suites in sequence, 100% passing.
+- **Linter (`npm run lint`):** 0 warnings, 0 errors across 15 files.
+- **Production Build (`npm run build`):** Succeeded in 622ms.
+
 

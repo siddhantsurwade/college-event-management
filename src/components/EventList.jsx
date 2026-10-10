@@ -1,15 +1,15 @@
 import React, { useState, useMemo } from 'react'
-import { DEMO_EVENTS, CATEGORIES } from '../data/events'
+import { CATEGORIES } from '../data/events'
 import { EventCard } from './EventCard'
 import { EmptyState } from './EmptyState'
 
-export function EventList({ events = DEMO_EVENTS, onSelectEvent }) {
+export function EventList({ events = [], onSelectEvent }) {
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
 
   // Filter events based on selected category and search input
   const filteredEvents = useMemo(() => {
-    const list = events && events.length > 0 ? events : DEMO_EVENTS
+    const list = Array.isArray(events) ? events : []
     return list.filter((event) => {
       const matchesCategory =
         selectedCategory === 'All' || event.category === selectedCategory
@@ -149,7 +149,10 @@ export function EventList({ events = DEMO_EVENTS, onSelectEvent }) {
           </div>
         </section>
       ) : (
-        <EmptyState onReset={handleResetFilters} />
+        <EmptyState
+          onReset={handleResetFilters}
+          isCatalogEmpty={!events || events.length === 0}
+        />
       )}
     </div>
   )
