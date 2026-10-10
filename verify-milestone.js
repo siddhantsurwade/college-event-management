@@ -78,6 +78,7 @@ function filterEvents(category, query) {
   })
 }
 
+assert(CATEGORIES.length === 5, `CATEGORIES contains 5 category definitions`)
 const allEvents = filterEvents('All', '')
 assert(allEvents.length === 6, `Filter (All, '') returns all 6 events (got ${allEvents.length})`)
 
