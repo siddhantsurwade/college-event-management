@@ -1,8 +1,10 @@
 import { createClient } from '@supabase/supabase-js'
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://ejetranfckepyrjmiwye.supabase.co'
+const supabaseUrl =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_URL) ||
+  'https://ejetranfckepyrjmiwye.supabase.co'
 const supabaseAnonKey =
-  import.meta.env.VITE_SUPABASE_ANON_KEY ||
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SUPABASE_ANON_KEY) ||
   'sb_publishable_Xh_lG8jfn7YdGp6bKhW6sQ_-84jY6EK'
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)
@@ -10,7 +12,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 /**
  * Format starts_at and ends_at timestamps to readable Indian Standard Time string
  */
-function formatEventSchedule(startsAtStr, endsAtStr) {
+export function formatEventSchedule(startsAtStr, endsAtStr) {
   try {
     const start = new Date(startsAtStr)
     const end = new Date(endsAtStr)
@@ -47,9 +49,8 @@ function formatEventSchedule(startsAtStr, endsAtStr) {
 
 /**
  * Map category to frontend visual design tokens (colors and badges)
- * Keeps visual styling logic in the frontend rather than stored in DB.
  */
-function getCategoryDesign(category) {
+export function getCategoryDesign(category) {
   switch (category) {
     case 'Workshops':
       return {
@@ -71,6 +72,16 @@ function getCategoryDesign(category) {
         badgeColor: 'bg-purple-100 text-purple-800 border-purple-200',
         themeGradient: 'from-purple-600 to-violet-800',
       }
+    case 'Cultural':
+      return {
+        badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
+        themeGradient: 'from-amber-600 to-orange-700',
+      }
+    case 'Seminar':
+      return {
+        badgeColor: 'bg-teal-100 text-teal-800 border-teal-200',
+        themeGradient: 'from-teal-600 to-cyan-700',
+      }
     default:
       return {
         badgeColor: 'bg-slate-100 text-slate-800 border-slate-200',
@@ -91,18 +102,24 @@ export function normalizeDatabaseEvent(row, hostingGroup) {
     uuid: row.id,
     slug: row.slug,
     title: row.title,
+    organizationId: row.organization_id,
+    hostingGroupId: row.hosting_group_id,
     category: row.category,
+    status: row.status,
+    isBlocked: Boolean(row.is_blocked),
     organizer: hostingGroup?.name || row.hosting_groups?.name || 'Campus Organization',
     organizerSubtitle: hostingGroup
-      ? `${hostingGroup.category} • ${hostingGroup.department || ''}`
+      ? `${hostingGroup.category || ''} • ${hostingGroup.department || ''}`
       : row.hosting_groups
-      ? `${row.hosting_groups.category} • ${row.hosting_groups.department || ''}`
+      ? `${row.hosting_groups.category || ''} • ${row.hosting_groups.department || ''}`
       : '',
     facultyCoordinator: row.faculty_coordinator || null,
     studentLead: row.student_lead || null,
     date: schedule.date,
     time: schedule.time,
     isoDate: row.starts_at,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
     location: row.location,
     venueType: row.venue_type || 'Campus Facility',
     capacity: row.capacity || 'Open Registration',
@@ -117,6 +134,7 @@ export function normalizeDatabaseEvent(row, hostingGroup) {
     isDemo: row.is_demo,
     badgeColor: design.badgeColor,
     themeGradient: design.themeGradient,
+    createdAt: row.created_at,
   }
 }
 
@@ -153,5 +171,355 @@ export async function fetchLiveEvents() {
   } catch (err) {
     console.error('[CampusPulse] Network exception:', err)
     return { events: [], error: err.message || 'Failed to connect to Supabase' }
+  }
+}
+
+/* =========================================================================
+   AUTH & SESSION HELPERS
+   ========================================================================= */
+
+export async function signInWithEmail(email, password) {
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    })
+    if (error) return { user: null, session: null, error: error.message }
+    return { user: data.user, session: data.session, error: null }
+  } catch (err) {
+    return { user: null, session: null, error: err.message || 'Login failed' }
+  }
+}
+
+export async function signOutUser() {
+  try {
+    const { error } = await supabase.auth.signOut()
+    if (error) return { error: error.message }
+    return { error: null }
+  } catch (err) {
+    return { error: err.message || 'Sign out failed' }
+  }
+}
+
+export async function requestPasswordReset(email) {
+  try {
+    const redirectUrl = typeof window !== 'undefined'
+      ? `${window.location.origin}/#reset-password`
+      : undefined
+
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: redirectUrl,
+    })
+    if (error) return { error: error.message }
+    return { error: null }
+  } catch (err) {
+    return { error: err.message || 'Failed to send reset link' }
+  }
+}
+
+export async function updateUserPassword(newPassword) {
+  try {
+    const { data, error } = await supabase.auth.updateUser({
+      password: newPassword,
+    })
+    if (error) return { user: null, error: error.message }
+    return { user: data.user, error: null }
+  } catch (err) {
+    return { user: null, error: err.message || 'Failed to update password' }
+  }
+}
+
+export async function getCurrentUserSession() {
+  try {
+    const { data, error } = await supabase.auth.getSession()
+    if (error) return { session: null, user: null, error: error.message }
+    return { session: data.session, user: data.session?.user || null, error: null }
+  } catch (err) {
+    return { session: null, user: null, error: err.message }
+  }
+}
+
+/**
+ * Fetches the organizer's administrative profile and authorized groups.
+ * RLS enforces that users can only read their own assignment records.
+ */
+export async function fetchOrganizerProfile(userId) {
+  if (!userId) {
+    return { isAuthorized: false, isOrgAdmin: false, groups: [], error: null }
+  }
+
+  try {
+    // 1. Check organization_admins table
+    const { data: orgData, error: orgErr } = await supabase
+      .from('organization_admins')
+      .select('id, organization_id, role')
+      .eq('user_id', userId)
+
+    if (orgErr) {
+      console.error('[CampusPulse] Error checking org admin:', orgErr.message)
+    }
+
+    const isOrgAdmin = Boolean(orgData && orgData.length > 0)
+    const orgId = orgData?.[0]?.organization_id || null
+
+    // 2. Fetch group admin memberships
+    const { data: groupData, error: groupErr } = await supabase
+      .from('group_admins')
+      .select(`
+        id,
+        organization_id,
+        hosting_group_id,
+        role,
+        hosting_groups (
+          id,
+          organization_id,
+          name,
+          category,
+          department
+        )
+      `)
+      .eq('user_id', userId)
+
+    if (groupErr) {
+      console.error('[CampusPulse] Error checking group admin:', groupErr.message)
+    }
+
+    let groups = []
+
+    if (isOrgAdmin && orgId) {
+      // If organization admin, they have authority over all hosting groups in that organization
+      const { data: allGroups, error: allGroupsErr } = await supabase
+        .from('hosting_groups')
+        .select('id, organization_id, name, category, department')
+        .eq('organization_id', orgId)
+        .order('name', { ascending: true })
+
+      if (!allGroupsErr && allGroups) {
+        groups = allGroups.map((g) => ({
+          ...g,
+          role: 'Organization Admin',
+        }))
+      }
+    } else if (groupData && groupData.length > 0) {
+      // Club admin for specific groups
+      groups = groupData
+        .filter((ga) => Boolean(ga.hosting_groups))
+        .map((ga) => ({
+          id: ga.hosting_groups.id,
+          organization_id: ga.hosting_groups.organization_id,
+          name: ga.hosting_groups.name,
+          category: ga.hosting_groups.category,
+          department: ga.hosting_groups.department,
+          role: ga.role,
+        }))
+    }
+
+    const isAuthorized = groups.length > 0
+
+    return {
+      isAuthorized,
+      isOrgAdmin,
+      organizationId: orgId || groups[0]?.organization_id || null,
+      groups,
+      error: null,
+    }
+  } catch (err) {
+    console.error('[CampusPulse] Failed to fetch organizer profile:', err)
+    return {
+      isAuthorized: false,
+      isOrgAdmin: false,
+      organizationId: null,
+      groups: [],
+      error: err.message || 'Failed to verify administrative authorization',
+    }
+  }
+}
+
+/**
+ * Fetches all events (drafts, published, cancelled, blocked) for the organizer's managed groups.
+ */
+export async function fetchOrganizerDashboardEvents(managedGroupIds) {
+  if (!managedGroupIds || managedGroupIds.length === 0) {
+    return { events: [], error: null }
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('events')
+      .select(`
+        *,
+        hosting_groups (
+          id,
+          name,
+          category,
+          department
+        )
+      `)
+      .in('hosting_group_id', managedGroupIds)
+      .order('starts_at', { ascending: true })
+
+    if (error) {
+      return { events: [], error: error.message }
+    }
+
+    const normalized = (data || []).map((row) => normalizeDatabaseEvent(row, row.hosting_groups))
+    return { events: normalized, error: null }
+  } catch (err) {
+    return { events: [], error: err.message || 'Failed to fetch dashboard events' }
+  }
+}
+
+/**
+ * Validates a web URL format (optional field, but if provided must be valid)
+ */
+export function isValidUrl(string) {
+  if (!string || string.trim() === '') return true
+  try {
+    const url = new URL(string.trim())
+    return url.protocol === 'http:' || url.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Generate a clean URL-friendly slug from title
+ */
+export function generateEventSlug(title) {
+  const base = (title || 'event')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+    .slice(0, 50)
+  const randomSuffix = Math.random().toString(36).substring(2, 7)
+  return `${base}-${randomSuffix}`
+}
+
+/**
+ * Saves an event (insert if isNew, update if existing).
+ * Security policies and triggers enforce that:
+ * - The hosting_group_id must belong to a group the user administers.
+ * - is_blocked cannot be set or cleared.
+ * - Blocked events cannot be modified.
+ */
+export async function saveOrganizerEvent(eventPayload, isNew = false) {
+  try {
+    if (isNew) {
+      const slug = eventPayload.slug || generateEventSlug(eventPayload.title)
+      const record = {
+        organization_id: eventPayload.organization_id,
+        hosting_group_id: eventPayload.hosting_group_id,
+        title: eventPayload.title.trim(),
+        slug,
+        category: eventPayload.category,
+        status: eventPayload.status || 'draft',
+        is_blocked: false,
+        starts_at: eventPayload.starts_at,
+        ends_at: eventPayload.ends_at,
+        location: eventPayload.location.trim(),
+        venue_type: eventPayload.venue_type || 'Campus Facility',
+        short_description: eventPayload.short_description.trim(),
+        description: eventPayload.description ? eventPayload.description.trim() : null,
+        highlights: Array.isArray(eventPayload.highlights) ? eventPayload.highlights : [],
+        registration_url: eventPayload.registration_url ? eventPayload.registration_url.trim() : null,
+        registration_label: eventPayload.registration_label ? eventPayload.registration_label.trim() : null,
+        faculty_coordinator: eventPayload.faculty_coordinator ? eventPayload.faculty_coordinator.trim() : null,
+        student_lead: eventPayload.student_lead ? eventPayload.student_lead.trim() : null,
+        capacity: eventPayload.capacity ? eventPayload.capacity.trim() : null,
+        eligibility: eventPayload.eligibility ? eventPayload.eligibility.trim() : null,
+      }
+
+      const { data, error } = await supabase
+        .from('events')
+        .insert(record)
+        .select()
+        .single()
+
+      if (error) return { event: null, error: error.message }
+      return { event: data, error: null }
+    } else {
+      // Update existing
+      const updatePayload = {
+        title: eventPayload.title.trim(),
+        category: eventPayload.category,
+        status: eventPayload.status,
+        starts_at: eventPayload.starts_at,
+        ends_at: eventPayload.ends_at,
+        location: eventPayload.location.trim(),
+        venue_type: eventPayload.venue_type || 'Campus Facility',
+        short_description: eventPayload.short_description.trim(),
+        description: eventPayload.description ? eventPayload.description.trim() : null,
+        highlights: Array.isArray(eventPayload.highlights) ? eventPayload.highlights : [],
+        registration_url: eventPayload.registration_url ? eventPayload.registration_url.trim() : null,
+        registration_label: eventPayload.registration_label ? eventPayload.registration_label.trim() : null,
+        faculty_coordinator: eventPayload.faculty_coordinator ? eventPayload.faculty_coordinator.trim() : null,
+        student_lead: eventPayload.student_lead ? eventPayload.student_lead.trim() : null,
+        capacity: eventPayload.capacity ? eventPayload.capacity.trim() : null,
+        eligibility: eventPayload.eligibility ? eventPayload.eligibility.trim() : null,
+      }
+
+      const { data, error } = await supabase
+        .from('events')
+        .update(updatePayload)
+        .eq('id', eventPayload.id)
+        .select()
+        .single()
+
+      if (error) return { event: null, error: error.message }
+      return { event: data, error: null }
+    }
+  } catch (err) {
+    return { event: null, error: err.message || 'Failed to save event' }
+  }
+}
+
+/**
+ * Changes status of an event to 'published'
+ */
+export async function publishEvent(eventId) {
+  try {
+    const { error } = await supabase
+      .from('events')
+      .update({ status: 'published' })
+      .eq('id', eventId)
+
+    if (error) return { error: error.message }
+    return { error: null }
+  } catch (err) {
+    return { error: err.message }
+  }
+}
+
+/**
+ * Unpublishes an event back to 'draft'
+ */
+export async function unpublishEvent(eventId) {
+  try {
+    const { error } = await supabase
+      .from('events')
+      .update({ status: 'draft' })
+      .eq('id', eventId)
+
+    if (error) return { error: error.message }
+    return { error: null }
+  } catch (err) {
+    return { error: err.message }
+  }
+}
+
+/**
+ * Cancels an event ('cancelled' status)
+ */
+export async function cancelEvent(eventId) {
+  try {
+    const { error } = await supabase
+      .from('events')
+      .update({ status: 'cancelled' })
+      .eq('id', eventId)
+
+    if (error) return { error: error.message }
+    return { error: null }
+  } catch (err) {
+    return { error: err.message }
   }
 }

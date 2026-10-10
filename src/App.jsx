@@ -1,18 +1,104 @@
 import React, { useState, useEffect } from 'react'
 import { useRouter } from './utils/useRouter'
-import { fetchLiveEvents } from './lib/supabase'
+import {
+  supabase,
+  fetchLiveEvents,
+  getCurrentUserSession,
+  fetchOrganizerProfile,
+  signOutUser,
+  fetchOrganizerDashboardEvents,
+} from './lib/supabase'
 import { Header } from './components/Header'
 import { EventList } from './components/EventList'
 import { EventDetail } from './components/EventDetail'
+import { LoginPage } from './components/LoginPage'
+import { ResetPasswordPage } from './components/ResetPasswordPage'
+import { OrganizerDashboard } from './components/OrganizerDashboard'
+import { EventForm } from './components/EventForm'
 import { Footer } from './components/Footer'
 
 export default function App() {
-  const { selectedEventId, navigateToEvent, navigateToListing } = useRouter()
-  const [events, setEvents] = useState([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [errorMessage, setErrorMessage] = useState(null)
-  const [reloadTrigger, setReloadTrigger] = useState(0)
+  const {
+    route,
+    selectedEventId,
+    navigateToListing,
+    navigateToEvent,
+    navigateToLogin,
+    navigateToResetPassword,
+    navigateToDashboard,
+    navigateToNewEvent,
+    navigateToEditEvent,
+  } = useRouter()
 
+  // Public events state
+  const [publicEvents, setPublicEvents] = useState([])
+  const [isLoadingPublicEvents, setIsLoadingPublicEvents] = useState(true)
+  const [publicErrorMessage, setPublicErrorMessage] = useState(null)
+  const [publicReloadTrigger, setPublicReloadTrigger] = useState(0)
+
+  // Auth & Organizer profile state
+  const [authUser, setAuthUser] = useState(null)
+  const [organizerProfile, setOrganizerProfile] = useState(null)
+  const [isAuthChecking, setIsAuthChecking] = useState(true)
+
+  // 1. Initial Session Restoration & Auth Listener
+  useEffect(() => {
+    let isMounted = true
+
+    async function initAuth() {
+      try {
+        const { session, user } = await getCurrentUserSession()
+        if (!isMounted) return
+
+        if (session && user) {
+          setAuthUser(user)
+          const profile = await fetchOrganizerProfile(user.id)
+          if (isMounted) {
+            setOrganizerProfile(profile)
+          }
+        } else {
+          setAuthUser(null)
+          setOrganizerProfile(null)
+        }
+      } catch (err) {
+        console.error('[CampusPulse] Auth restoration failed:', err)
+      } finally {
+        if (isMounted) {
+          setIsAuthChecking(false)
+        }
+      }
+    }
+
+    initAuth()
+
+    // Listen to Supabase auth state transitions (sign in, sign out, token refresh)
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        if (!isMounted) return
+        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          if (session?.user) {
+            setAuthUser(session.user)
+            const profile = await fetchOrganizerProfile(session.user.id)
+            if (isMounted) {
+              setOrganizerProfile(profile)
+            }
+          }
+        } else if (event === 'SIGNED_OUT') {
+          setAuthUser(null)
+          setOrganizerProfile(null)
+        }
+      }
+    )
+
+    return () => {
+      isMounted = false
+      if (authListener?.subscription) {
+        authListener.subscription.unsubscribe()
+      }
+    }
+  }, [])
+
+  // 2. Fetch Public Events for Catalog
   useEffect(() => {
     let isMounted = true
 
@@ -20,48 +106,180 @@ export default function App() {
       .then((result) => {
         if (!isMounted) return
         if (result.error) {
-          setErrorMessage(result.error)
-          setEvents([])
+          setPublicErrorMessage(result.error)
+          setPublicEvents([])
         } else {
-          setEvents(result.events || [])
-          setErrorMessage(null)
+          setPublicEvents(result.events || [])
+          setPublicErrorMessage(null)
         }
       })
       .catch((err) => {
         if (!isMounted) return
-        setErrorMessage(err.message || 'Failed to connect to the database')
-        setEvents([])
+        setPublicErrorMessage(err.message || 'Failed to connect to the database')
+        setPublicEvents([])
       })
       .finally(() => {
         if (isMounted) {
-          setIsLoading(false)
+          setIsLoadingPublicEvents(false)
         }
       })
 
     return () => {
       isMounted = false
     }
-  }, [reloadTrigger])
+  }, [publicReloadTrigger])
 
-  const handleRetry = () => {
-    setIsLoading(true)
-    setErrorMessage(null)
-    setReloadTrigger((prev) => prev + 1)
+  const handleRetryPublic = () => {
+    setIsLoadingPublicEvents(true)
+    setPublicErrorMessage(null)
+    setPublicReloadTrigger((prev) => prev + 1)
   }
 
-  // Find the selected event if an event ID or slug is in the route
-  const selectedEvent = selectedEventId
-    ? events.find((e) => e.id === selectedEventId || e.slug === selectedEventId || e.uuid === selectedEventId)
+  // 3. Handle Sign In Success
+  const handleSignInSuccess = async (user) => {
+    setAuthUser(user)
+    setIsAuthChecking(true)
+    const profile = await fetchOrganizerProfile(user.id)
+    setOrganizerProfile(profile)
+    setIsAuthChecking(false)
+    navigateToDashboard()
+  }
+
+  // 4. Handle Sign Out
+  const handleSignOut = async () => {
+    await signOutUser()
+    setAuthUser(null)
+    setOrganizerProfile(null)
+    navigateToListing()
+  }
+
+  // Current editing event: set directly when clicking Edit, or fetched by ID
+  const [selectedEditEvent, setSelectedEditEvent] = useState(null)
+  const [fetchedEditEvent, setFetchedEditEvent] = useState(null)
+
+  useEffect(() => {
+    let isMounted = true
+
+    if (route === 'event-edit' && selectedEventId && !selectedEditEvent) {
+      if (organizerProfile?.groups && organizerProfile.groups.length > 0) {
+        const managedIds = organizerProfile.groups.map((g) => g.id)
+        fetchOrganizerDashboardEvents(managedIds)
+          .then((result) => {
+            if (!isMounted) return
+            if (result.events) {
+              const matched = result.events.find(
+                (e) => e.uuid === selectedEventId || e.slug === selectedEventId || e.id === selectedEventId
+              )
+              setFetchedEditEvent(matched || null)
+            }
+          })
+          .catch(() => {
+            // ignore
+          })
+      }
+    }
+
+    return () => {
+      isMounted = false
+    }
+  }, [route, selectedEventId, selectedEditEvent, organizerProfile])
+
+  // Resolve active event for editing
+  const editingEvent =
+    selectedEditEvent ||
+    publicEvents.find(
+      (e) => e.uuid === selectedEventId || e.slug === selectedEventId || e.id === selectedEventId
+    ) ||
+    fetchedEditEvent
+
+  // Find the selected event for public EventDetail
+  const selectedPublicEvent = selectedEventId
+    ? publicEvents.find(
+        (e) => e.id === selectedEventId || e.slug === selectedEventId || e.uuid === selectedEventId
+      )
     : null
+
+  // Route protection redirects
+  if (!isAuthChecking) {
+    if ((route === 'dashboard' || route === 'event-new' || route === 'event-edit') && !authUser) {
+      // Unauthenticated access to dashboard redirects to login
+      navigateToLogin()
+      return null
+    }
+
+    if (route === 'login' && authUser) {
+      // Already authenticated user visiting login redirects to dashboard
+      navigateToDashboard()
+      return null
+    }
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800 antialiased">
       {/* Top Navigation Bar */}
-      <Header onLogoClick={navigateToListing} />
+      <Header
+        user={authUser}
+        profile={organizerProfile}
+        onLogoClick={navigateToListing}
+        onOrganizerClick={navigateToLogin}
+        onDashboardClick={navigateToDashboard}
+        onSignOut={handleSignOut}
+      />
 
       {/* Main Content Area */}
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-        {errorMessage ? (
+        {/* Loading state for auth session check on refresh */}
+        {isAuthChecking && (route === 'dashboard' || route === 'event-new' || route === 'event-edit') ? (
+          <div className="space-y-6 max-w-4xl mx-auto py-12 animate-pulse">
+            <div className="h-32 rounded-3xl bg-slate-200"></div>
+            <div className="h-40 rounded-2xl bg-slate-200"></div>
+          </div>
+        ) : route === 'login' ? (
+          <LoginPage
+            onSignInSuccess={handleSignInSuccess}
+            onForgotPassword={navigateToResetPassword}
+            onBackToEvents={navigateToListing}
+          />
+        ) : route === 'reset-password' ? (
+          <ResetPasswordPage
+            onBackToLogin={navigateToLogin}
+            onBackToEvents={navigateToListing}
+          />
+        ) : route === 'dashboard' ? (
+          <OrganizerDashboard
+            user={authUser}
+            profile={organizerProfile}
+            onCreateEvent={navigateToNewEvent}
+            onEditEvent={(ev) => {
+              setSelectedEditEvent(ev)
+              navigateToEditEvent(ev.uuid)
+            }}
+            onSignOut={handleSignOut}
+            onBackToEvents={navigateToListing}
+          />
+        ) : route === 'event-new' ? (
+          <EventForm
+            event={null}
+            authorizedGroups={organizerProfile?.groups || []}
+            organizationId={organizerProfile?.organizationId}
+            onSaveSuccess={() => {
+              setPublicReloadTrigger((p) => p + 1)
+              navigateToDashboard()
+            }}
+            onCancel={navigateToDashboard}
+          />
+        ) : route === 'event-edit' ? (
+          <EventForm
+            event={editingEvent}
+            authorizedGroups={organizerProfile?.groups || []}
+            organizationId={organizerProfile?.organizationId}
+            onSaveSuccess={() => {
+              setPublicReloadTrigger((p) => p + 1)
+              navigateToDashboard()
+            }}
+            onCancel={navigateToDashboard}
+          />
+        ) : publicErrorMessage ? (
           <div className="rounded-3xl border border-rose-200 bg-white p-8 sm:p-12 text-center shadow-xs max-w-lg mx-auto my-12">
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
               <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -73,11 +291,11 @@ export default function App() {
               Could not load events from the campus database.
             </p>
             <div className="mt-4 rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs font-mono text-slate-700 text-left overflow-x-auto">
-              {errorMessage}
+              {publicErrorMessage}
             </div>
             <div className="mt-6 flex justify-center">
               <button
-                onClick={handleRetry}
+                onClick={handleRetryPublic}
                 className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all cursor-pointer"
               >
                 <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -87,7 +305,7 @@ export default function App() {
               </button>
             </div>
           </div>
-        ) : isLoading ? (
+        ) : isLoadingPublicEvents ? (
           <div className="space-y-8 pb-12 animate-pulse">
             <div className="h-48 rounded-3xl bg-slate-200"></div>
             <div className="h-10 w-64 rounded-xl bg-slate-200"></div>
@@ -97,14 +315,14 @@ export default function App() {
               <div className="h-72 rounded-2xl bg-slate-200"></div>
             </div>
           </div>
-        ) : selectedEventId ? (
+        ) : route === 'event' ? (
           <EventDetail
-            event={selectedEvent}
+            event={selectedPublicEvent}
             onBack={navigateToListing}
           />
         ) : (
           <EventList
-            events={events}
+            events={publicEvents}
             onSelectEvent={navigateToEvent}
           />
         )}

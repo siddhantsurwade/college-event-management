@@ -1,49 +1,70 @@
 import { useState, useEffect, useCallback } from 'react'
 
 /**
- * Extracts event ID from the current URL across multiple formats:
- * 1. Hash: #/events/event-id or #/event/event-id or #event-id
- * 2. Search query: ?event=event-id or ?id=event-id
- * 3. Pathname: /events/event-id or /event/event-id
+ * Parses the current browser URL (hash, pathname, search) into route name and parameters
  */
-export function getEventIdFromUrl() {
-  if (typeof window === 'undefined') return null
-
-  // 1. Check Hash (best for static sites & local dev servers)
-  const hash = window.location.hash
-  if (hash) {
-    const cleanHash = hash.replace(/^#\/?/, '') // e.g. "events/ai-ml-workshop-2026" or "ai-ml-workshop-2026"
-    const match = cleanHash.match(/(?:events?\/)?([a-zA-Z0-9_-]+)/)
-    if (match && match[1] && match[1] !== 'events' && match[1] !== 'event') {
-      return match[1]
-    }
+export function parseRoute() {
+  if (typeof window === 'undefined') {
+    return { route: 'listing', eventId: null }
   }
 
-  // 2. Check Query Parameters
+  const hash = window.location.hash || ''
+  const cleanHash = hash.replace(/^#\/?/, '').trim()
+
+  // 1. Dashboard routes
+  if (cleanHash === 'dashboard/new') {
+    return { route: 'event-new', eventId: null }
+  }
+
+  const editMatch = cleanHash.match(/^dashboard\/edit\/(.+)$/)
+  if (editMatch && editMatch[1]) {
+    return { route: 'event-edit', eventId: editMatch[1] }
+  }
+
+  if (cleanHash === 'dashboard') {
+    return { route: 'dashboard', eventId: null }
+  }
+
+  // 2. Auth routes
+  if (cleanHash.startsWith('login')) {
+    return { route: 'login', eventId: null }
+  }
+
+  if (cleanHash.startsWith('reset-password')) {
+    return { route: 'reset-password', eventId: null }
+  }
+
+  // 3. Event Detail route (e.g. #/events/event-slug or #events/slug or #slug)
+  const eventMatch = cleanHash.match(/^(?:events?\/)?([a-zA-Z0-9_-]+)$/)
+  if (eventMatch && eventMatch[1] && eventMatch[1] !== 'events' && eventMatch[1] !== 'event') {
+    return { route: 'event', eventId: eventMatch[1] }
+  }
+
+  // 4. Query Parameter Fallback (?event=id or ?id=id)
   const params = new URLSearchParams(window.location.search)
   const queryId = params.get('event') || params.get('id')
-  if (queryId) return queryId
-
-  // 3. Check Pathname
-  const pathname = window.location.pathname
-  const pathMatch = pathname.match(/\/events?\/([a-zA-Z0-9_-]+)/)
-  if (pathMatch && pathMatch[1]) {
-    return pathMatch[1]
+  if (queryId) {
+    return { route: 'event', eventId: queryId }
   }
 
-  return null
+  // 5. Pathname Fallback (/events/id)
+  const pathnameMatch = window.location.pathname.match(/\/events?\/([a-zA-Z0-9_-]+)/)
+  if (pathnameMatch && pathnameMatch[1]) {
+    return { route: 'event', eventId: pathnameMatch[1] }
+  }
+
+  return { route: 'listing', eventId: null }
 }
 
 export function useRouter() {
-  const [selectedEventId, setSelectedEventId] = useState(() => getEventIdFromUrl())
+  const [currentRouteState, setCurrentRouteState] = useState(() => parseRoute())
 
   useEffect(() => {
     const handleUrlChange = () => {
-      const eventId = getEventIdFromUrl()
-      setSelectedEventId(eventId)
+      const parsed = parseRoute()
+      setCurrentRouteState(parsed)
     }
 
-    // Listen to browser navigation (back/forward and hash changes)
     window.addEventListener('hashchange', handleUrlChange)
     window.addEventListener('popstate', handleUrlChange)
 
@@ -53,21 +74,50 @@ export function useRouter() {
     }
   }, [])
 
-  const navigateToEvent = useCallback((eventId) => {
-    setSelectedEventId(eventId)
-    window.location.hash = `#/events/${eventId}`
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
-
   const navigateToListing = useCallback(() => {
-    setSelectedEventId(null)
     window.location.hash = '#/'
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
+  const navigateToEvent = useCallback((eventId) => {
+    window.location.hash = `#/events/${eventId}`
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  const navigateToLogin = useCallback(() => {
+    window.location.hash = '#/login'
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  const navigateToResetPassword = useCallback(() => {
+    window.location.hash = '#/reset-password'
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  const navigateToDashboard = useCallback(() => {
+    window.location.hash = '#/dashboard'
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  const navigateToNewEvent = useCallback(() => {
+    window.location.hash = '#/dashboard/new'
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  const navigateToEditEvent = useCallback((eventId) => {
+    window.location.hash = `#/dashboard/edit/${eventId}`
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
   return {
-    selectedEventId,
-    navigateToEvent,
+    route: currentRouteState.route,
+    selectedEventId: currentRouteState.eventId,
     navigateToListing,
+    navigateToEvent,
+    navigateToLogin,
+    navigateToResetPassword,
+    navigateToDashboard,
+    navigateToNewEvent,
+    navigateToEditEvent,
   }
 }
