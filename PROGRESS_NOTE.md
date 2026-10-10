@@ -32,7 +32,7 @@
    - Publicly readable fields only; private moderation reasons are isolated to `moderation_actions`.
 6. **`moderation_actions`**:
    - Preserves minimal audit trail after permanent event deletion (`target_event_id`, `organization_id`, `moderator_user_id`, `created_at`, `action`, `reason`).
-   - Active foreign key `(event_id, organization_id)` with `ON DELETE SET NULL` ensures audit trail is retained even if the event is removed.
+   - Active foreign key `(event_id, organization_id)` with `ON DELETE SET NULL (event_id)` ensures audit trail is retained even if the event is removed.
    - Action choices aligned with actual campus controls: `block`, `unblock`, `cancel`, `delete`.
    - Does NOT retain copies of deleted event content.
 
@@ -69,15 +69,19 @@
 
 ## 4. Comprehensive Verification Results
 
-### Check 1: Direct ID & Slug Retrieval of Draft/Blocked Events (Public Client)
+### Check 1: Direct ID & Slug Retrieval of Draft/Blocked/Cancelled Events (Public Client)
 - **Draft Event (`unapproved-draft-seminar-2026` / `c0000000-0000-0000-0000-000000000098`):**
   - Direct UUID query returned: **0 rows**.
   - Direct slug query returned: **0 rows**.
 - **Blocked Event (`policy-violating-gathering-2026` / `c0000000-0000-0000-0000-000000000099`):**
   - Direct UUID query returned: **0 rows**.
   - Direct slug query returned: **0 rows**.
+- **Cancelled Unblocked Event:**
+  - Direct UUID query returned: **1 row** (`status: 'cancelled', is_blocked: false`).
+- **Cancelled Blocked Event:**
+  - Direct UUID query returned: **0 rows**.
 
-### Check 2: Visitor & Signed-in User Write Protection (INSERT, UPDATE, DELETE)
+### Check 2: Write Protection for Visitors & Signed-in Users (INSERT, UPDATE, DELETE)
 - **Visitor (`anon` public client):**
   - `INSERT` on `events`: Denied with error `42501` (`permission denied for table events`).
   - `UPDATE` on `events`: Denied with error `42501` (`permission denied for table events`).
@@ -85,18 +89,25 @@
   - `INSERT` on `organizations`: Denied with error `42501` (`permission denied for table organizations`).
   - `INSERT` on `hosting_groups`: Denied with error `42501` (`permission denied for table hosting_groups`).
 - **Ordinary Signed-in User (`authenticated` role):**
-  - Evaluated via PostgreSQL internal permission catalog `has_table_privilege('authenticated', ...)`:
-    - `events` INSERT / UPDATE / DELETE: **`false`** / **`false`** / **`false`**.
-    - `organizations` INSERT: **`false`**.
-    - `hosting_groups` INSERT: **`false`**.
+  - **Live Session Test:** Authenticated via `supabase.auth.signInWithPassword()` to obtain an active session JWT (`role: authenticated`).
+  - Evaluated live API calls using the authenticated user JWT:
+    - `events` INSERT / UPDATE / DELETE: Denied with error `42501` (`permission denied for table events`).
+    - `organizations` INSERT: Denied with error `42501` (`permission denied for table organizations`).
+    - `hosting_groups` INSERT: Denied with error `42501` (`permission denied for table hosting_groups`).
+  - Evaluated via PostgreSQL internal permission catalog `has_table_privilege('authenticated', ...)`: all writes are `false`.
+  - Temporary test user deleted and cleaned up from `auth.users` (0 remaining users).
 
 ### Check 3: Privacy of Admin Assignments & Moderation Records
-- Querying `organization_admins` via public client: Denied with error `42501` (`permission denied for table organization_admins`).
-- Querying `group_admins` via public client: Denied with error `42501` (`permission denied for table group_admins`).
-- Querying `moderation_actions` via public client: Denied with error `42501` (`permission denied for table moderation_actions`).
+- Querying `organization_admins` via public client & live signed-in session: Denied with error `42501` (`permission denied for table organization_admins`).
+- Querying `group_admins` via public client & live signed-in session: Denied with error `42501` (`permission denied for table group_admins`).
+- Querying `moderation_actions` via public client & live signed-in session: Denied with error `42501` (`permission denied for table moderation_actions`).
 - Authenticated role SELECT privilege on all 3 tables: **`false`**.
 
-### Check 4: Audit Preservation on Permanent Event Deletion
+### Check 4: Mismatched Organization/Group Constraints
+- Tested inserting an event pointing to an organization while referencing a hosting group belonging to another organization.
+- PostgreSQL rejected with `ERROR: 23503: insert or update on table "events" violates foreign key constraint "fk_event_hosting_group"`. Key `(hosting_group_id, organization_id)` was not present in `hosting_groups`. Composite foreign key integrity verified.
+
+### Check 5: Audit Preservation on Permanent Event Deletion
 - Inserted temporary test event (`e0000000-0000-0000-0000-000000000099`) and linked moderation action (`f0000000-0000-0000-0000-000000000099`, action: `'delete'`).
 - Executed permanent deletion of the temporary event from `events`.
 - Identified and fixed constraint syntax: updated composite FK to `ON DELETE SET NULL (event_id)` so PostgreSQL 17 zeroes `event_id` while preserving `organization_id NOT NULL`.
@@ -108,15 +119,20 @@
   - `reason`: **`Temporary test audit preservation check`** (Preserved).
 - Cleaned up temporary moderation record. Existing event count remains 8, moderation count remains 1.
 
-### Check 5: Live Database Reading vs Local Demo Data
+### Check 6: Live Database Reading vs Local Demo Data
 - Inserted dynamic probe marker event into Supabase: `[PROBE] Dynamic Supabase Connection Marker Event` (`supabase-live-probe-marker-2026`).
 - Queried via public client API: Returned 7 events, including the live probe marker (not present in `src/data/events.js`).
 - Deleted probe marker from database: Queried again, count immediately returned to 6 events.
 
-### Check 6: Client Key Security Confirmation
+### Check 7: Client Key Security Confirmation
 - Inspected `.env`, `.env.example`, and frontend bundles.
 - Verified that only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (modern publishable key format `sb_publishable_...`) are used.
 - Verified that NO secret or service-role keys are present in the repository or browser environment.
+
+### Check 8: Frontend Error & Empty State Behavior
+- Removed silent fallback to `DEMO_EVENTS`.
+- Verified honest error card with "Retry Connection" button on connection failure.
+- Verified `EmptyState` ("No Events Currently Scheduled") when database returns zero events.
 
 ---
 
