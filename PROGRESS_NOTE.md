@@ -1,8 +1,9 @@
-# Progress Note — Milestone 1 Cleanup & Verification
+# Progress Note — Milestone 1 & 2 Completed
 
 **Date:** October 10, 2026  
-**Status:** Cleaned, Verified (36/36 checks passing), and Ready for Checkpoint Commit  
+**Status:** Milestone 1 (Frontend Demonstration) & Milestone 2 (Supabase PostgreSQL Integration) Fully Implemented and Verified  
 **Local Preview URL:** [http://localhost:5173/](http://localhost:5173/)  
+**Live Supabase Project:** `ejetranfckepyrjmiwye` (Region: Mumbai `ap-south-1`)
 
 ---
 
@@ -11,65 +12,68 @@
 - **Working Directory:** `c:\Users\Siddhant\college-events`
 - **Node.js:** `v24.19.0`
 - **npm:** `12.0.2`
-- **Git:** `git version 2.56.0.windows.1` (Repository initialized in workspace)
+- **Git:** `git version 2.56.0.windows.1`
 - **Tailwind Version Detected:** `Tailwind CSS v4.3.3` with `@tailwindcss/vite`
+- **Supabase JS Client:** `@supabase/supabase-js v2.117.3`
 
 ---
 
-## 2. Warnings Investigated & Resolved
+## 2. Milestone 2: Database Foundation & Security Architecture
 
-1. **`tailwindcss(suggestCanonicalClasses)` in `EventDetail.jsx`, `EventList.jsx`, and `Header.jsx`:**
-   - **Root Cause:** Tailwind CSS v4 prefers the modern linear gradient utility `bg-linear-to-*` instead of the legacy `bg-gradient-to-*`.
-   - **Fix Applied:** Replaced `bg-gradient-to-r`, `bg-gradient-to-br`, and `bg-gradient-to-tr` with their canonical Tailwind v4 equivalents (`bg-linear-to-r`, `bg-linear-to-br`, `bg-linear-to-tr`).
-2. **`css(unknownAtRules)` in `src/index.css` on `@theme`:**
-   - **Root Cause:** `@theme` is a native and valid at-rule introduced in Tailwind CSS v4. VS Code's default CSS language service flags unknown at-rules because it expects standard CSS specifications.
-   - **Fix Applied Narrowly:** Configured `.vscode/css-custom-data.json` and `.vscode/settings.json` specifying `@theme`, `@utility`, `@variant`, and `@source` as recognized at-directives.
-   - **Integrity Preserved:** General CSS validation remains fully active (no rules disabled), while VS Code accurately recognizes Tailwind v4 directives.
+### A. Relational Schema (`supabase/01_schema.sql`)
+1. **`organizations`**: Multi-tenant foundation for college/campus level entities.
+2. **`hosting_groups`**: Clubs, student chapters, welfare cells, and sports councils scoped to an organization.
+3. **`organization_admins`**: Campus-level admins (`owner`, `admin`).
+4. **`group_admins`**: Multi-admin assignments per hosting group (`UNIQUE (hosting_group_id, user_id)`) with composite foreign key `(hosting_group_id, organization_id)` referencing `hosting_groups`.
+5. **`events`**:
+   - Belongs to an organization and a hosting group via composite foreign key `(hosting_group_id, organization_id)`.
+   - Start and end timestamps (`starts_at`, `ends_at`) with constraint `ends_at >= starts_at`.
+   - Lifecycle state: `status` (`draft`, `published`, `cancelled`), `is_blocked`, and `is_demo`.
+   - Publicly readable fields only; private moderation reasons are isolated to `moderation_actions`.
+6. **`moderation_actions`**:
+   - Preserves minimal audit trail after permanent event deletion (`target_event_id`, `organization_id`, `moderator_user_id`, `created_at`, `action`, `reason`).
+   - Active foreign key `(event_id, organization_id)` with `ON DELETE SET NULL` ensures audit trail is retained even if the event is removed.
+   - Action choices aligned with actual campus controls: `block`, `unblock`, `cancel`, `delete`.
+   - Does NOT retain copies of deleted event content.
 
----
+### B. Row Level Security (RLS) & Permission Enforcement
+- **Public `anon` & `authenticated`:**
+  - Can only read unblocked published or cancelled events (`status IN ('published', 'cancelled') AND is_blocked = false`).
+  - Drafts and blocked events are completely unreadable even through direct API calls.
+  - Public can view `organizations` and `hosting_groups` catalog.
+  - Admin assignments (`organization_admins`, `group_admins`) and `moderation_actions` are strictly private (`REVOKE ALL` and no public policies).
+- **Browser Writes:** Denied for visitors and authenticated users (`REVOKE INSERT, UPDATE, DELETE, TRUNCATE`).
+- **Data API Grants:** Explicit `GRANT USAGE ON SCHEMA public` and `GRANT SELECT` on catalog tables.
 
-## 3. UI Cleanup & Presentation Improvements
-
-1. **Single Clear Notice for Fictional Demo Events:**
-   - Kept one clean, professional notice badge in the hero banner:
-     *"Demonstration Notice: Fictional campus events catalog"*.
-   - Removed repetitive academic evaluation disclaimer cards from `Header`, `EventDetail`, `EventCard`, and `Footer`.
-   - Moved all grading, academic mini-project context, and technology stack descriptions into `README.md` and `PROJECT_BRIEF.md`.
-2. **Removed Public "Simulate Empty State" Button:**
-   - Removed the simulation button from `EventList.jsx`.
-   - The empty state is now naturally triggered whenever a search keyword or category filter produces zero matching events.
-3. **Registration Links Integrity:**
-   - Fictional demo events now have `registrationUrl: null`, ensuring students are not redirected to arbitrary or unrelated external forms.
-   - On the details page, the registration card displays:
-     *"Registration link coming soon."* with a polite explanation that official sign-ups have not opened yet.
-
----
-
-## 4. Behavioral Verification Results
-
-An automated test script (`verify-milestone.js`) was created and added as `npm test`.
-
-### Automated Verification Results (36/36 Passed):
-- [x] **Behavior 1 & 8:** Every event (6 demo records) opens with complete metadata (Title, Organizer, Date, Time, Full Location, Venue Type, Description, Highlights, Coordinators).
-- [x] **Behavior 2:** Returning to the listing via `#/` or `navigateToListing` resolves to the listing screen.
-- [x] **Behavior 3:** Directly opening and refreshing an event details URL (`#/events/:id` and `/events/:id`) resolves to the correct event ID.
-- [x] **Behavior 4:** Search and category filters work in combination (e.g. `Workshops` + `Python` matches 1; `Sports` + `Python` returns 0).
-- [x] **Behavior 5:** Unmatched search queries yield an empty list that triggers the friendly `EmptyState` component.
-- [x] **Behavior 6:** Invalid event URLs (`#/events/unknown-id`) safely trigger the "Event Not Found" fallback screen.
-- [x] **Behavior 7:** Responsive viewport meta tag in `index.html` and `overflow-x: hidden` in `index.css` guarantee no horizontal overflow on mobile viewports (360px–390px).
-- [x] **Behavior 9:** All demo event registration links are safely marked unavailable rather than leading to unrelated forms.
+### C. Seed & Verification Data (`supabase/02_sample_data.sql`)
+- Pilot Organization: `campus-college` (Campus Engineering College).
+- 5 Hosting Groups: Coding Society, NSS Unit #3, Sports Board, Robotics Society, Innovation Cell.
+- 6 Published Demo Events matching the frontend demo catalog.
+- 2 Security Verification Records:
+  - 1 Draft Event: `[DRAFT] Unapproved Proposed Tech Talk` (status = `draft`).
+  - 1 Blocked Event: `[BLOCKED] Unauthorized After-Hours Gathering` (is_blocked = `true`).
+- 1 Moderation Action Audit Record: Documenting the policy block reason.
+- Idempotent: Wrapped in transaction with `ON CONFLICT (id) DO NOTHING`.
 
 ---
 
-## 5. Build & Linting Status
+## 3. Frontend Live Integration (`src/lib/supabase.js`)
 
-- `npm run build`: Succeeded in **162ms** (`dist/` generated cleanly).
-- `npm run lint`: **0 warnings and 0 errors** (11 files inspected via Oxlint).
-- `npm test`: **36 passed, 0 failed**.
-- Dev server: **Active on `http://localhost:5173/`**.
+1. **Client Setup:** Initialized via `@supabase/supabase-js` with environment variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) in `.env`.
+2. **Graceful Fallback:** If network fails or offline, automatically and silently falls back to local `DEMO_EVENTS`.
+3. **Data Normalization:** Converts database snake_case fields, timestamps, and relational `hosting_groups` joins into the frontend component contract.
+4. **Visual Styling Integrity:** Category badge colors and gradient themes remain strictly within the frontend code (no Tailwind classes in the database).
 
 ---
 
-## 6. Git Checkpoint
+## 4. Verification & Testing Results
 
-Ready to be committed to Git.
+- **Automated Behavioral Suite (`verify-milestone.js`):** 37/37 checks passed.
+- **Live Supabase API & Security Query (`test-supabase-fetch.js`):**
+  - Returned exactly 6 public events.
+  - Returned 0 draft events (verified RLS blocks draft).
+  - Returned 0 blocked events (verified RLS blocks blocked).
+- **Linter (`npm run lint`):** 0 warnings, 0 errors across 14 files (Oxlint).
+- **Production Build (`npm run build`):** Succeeded in 177ms.
+- **Vite Dev Server:** Running smoothly on port 5173.
+

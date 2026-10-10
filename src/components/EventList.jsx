@@ -3,13 +3,14 @@ import { DEMO_EVENTS, CATEGORIES } from '../data/events'
 import { EventCard } from './EventCard'
 import { EmptyState } from './EmptyState'
 
-export function EventList({ onSelectEvent }) {
+export function EventList({ events = DEMO_EVENTS, onSelectEvent }) {
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
 
   // Filter events based on selected category and search input
   const filteredEvents = useMemo(() => {
-    return DEMO_EVENTS.filter((event) => {
+    const list = events && events.length > 0 ? events : DEMO_EVENTS
+    return list.filter((event) => {
       const matchesCategory =
         selectedCategory === 'All' || event.category === selectedCategory
 
@@ -23,7 +24,7 @@ export function EventList({ onSelectEvent }) {
 
       return matchesCategory && matchesSearch
     })
-  }, [selectedCategory, searchQuery])
+  }, [selectedCategory, searchQuery, events])
 
   const handleResetFilters = () => {
     setSelectedCategory('All')

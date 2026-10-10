@@ -1,7 +1,8 @@
 # CampusPulse — College Events Portal 🎓
 
 > **Academic Mini-Project (Second-Year Engineering)**  
-> **Milestone 1:** Frontend Demonstration for Head of Department (HOD) Presentation
+> **Milestone 1:** Frontend Demonstration for Head of Department (HOD) Presentation  
+> **Milestone 2:** Supabase PostgreSQL Database Foundation with Row Level Security (RLS)
 
 ---
 
@@ -9,14 +10,16 @@
 
 **CampusPulse** is a clean, mobile-first web portal for college students to discover upcoming campus activities across workshops, sports tournaments, and NSS volunteering drives.
 
-This milestone is a **pure frontend demonstration** created as a second-year engineering mini-project. It includes no backend database or authentication yet, allowing direct evaluation of layout, responsive mobile design, client-side routing, and overall user experience.
+- **Milestone 1 (Frontend):** Evaluates layout, responsive mobile design, client-side routing, and overall user experience.
+- **Milestone 2 (Database & Security):** Integrates a live Supabase PostgreSQL backend (`ejetranfckepyrjmiwye`) with 6 relational tables, strict Row Level Security (RLS) policies, composite foreign keys for multi-tenant integrity, and audit preservation for moderation actions.
 
 ### Technology Stack
 - **Framework:** React 19 (`react`, `react-dom`)
+- **Backend & Database:** Supabase (`@supabase/supabase-js`, PostgreSQL 17)
 - **Build Tool:** Vite 8 (`vite`, `@vitejs/plugin-react`)
 - **Styling:** Tailwind CSS v4.3.3 (`tailwindcss`, `@tailwindcss/vite`)
 - **Typography:** Outfit & Plus Jakarta Sans (Google Fonts)
-- **Code Quality:** Oxlint & Built-in Behavioral Verification (`node verify-milestone.js`)
+- **Code Quality:** Oxlint & Built-in Behavioral Verification (`npm test`)
 
 ---
 
@@ -49,9 +52,13 @@ Open your browser and navigate to:
 
 ## 🛠️ Verification & Build Commands
 
-- **Run all automated behavior checks (36 tests):**
+- **Run all automated behavior checks & Supabase live query tests:**
   ```powershell
   npm test
+  ```
+- **Run Supabase live query test specifically:**
+  ```powershell
+  npm run test:supabase
   ```
 - **Run linter:**
   ```powershell

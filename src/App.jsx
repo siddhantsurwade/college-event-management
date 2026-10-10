@@ -1,6 +1,7 @@
-import React from 'react'
+import React, { useState, useEffect } from 'react'
 import { useRouter } from './utils/useRouter'
 import { DEMO_EVENTS } from './data/events'
+import { fetchLiveEvents } from './lib/supabase'
 import { Header } from './components/Header'
 import { EventList } from './components/EventList'
 import { EventDetail } from './components/EventDetail'
@@ -8,10 +9,26 @@ import { Footer } from './components/Footer'
 
 export default function App() {
   const { selectedEventId, navigateToEvent, navigateToListing } = useRouter()
+  const [events, setEvents] = useState(DEMO_EVENTS)
 
-  // Find the selected event if an event ID is in the route
+  // Fetch live events from Supabase on mount, falling back cleanly to DEMO_EVENTS
+  useEffect(() => {
+    let isMounted = true
+
+    fetchLiveEvents().then((result) => {
+      if (isMounted && result.events && result.events.length > 0) {
+        setEvents(result.events)
+      }
+    })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  // Find the selected event if an event ID or slug is in the route
   const selectedEvent = selectedEventId
-    ? DEMO_EVENTS.find((e) => e.id === selectedEventId)
+    ? events.find((e) => e.id === selectedEventId || e.slug === selectedEventId || e.uuid === selectedEventId)
     : null
 
   return (
@@ -27,7 +44,10 @@ export default function App() {
             onBack={navigateToListing}
           />
         ) : (
-          <EventList onSelectEvent={navigateToEvent} />
+          <EventList
+            events={events}
+            onSelectEvent={navigateToEvent}
+          />
         )}
       </main>
 
