@@ -2,11 +2,15 @@ import React from 'react'
 
 export function Header({
   user = null,
+  profile = null,
   onLogoClick,
   onOrganizerClick,
   onDashboardClick,
+  onAdminPanelClick,
   onSignOut,
 }) {
+  const isOrgAdmin = Boolean(profile?.isOrgAdmin)
+
   return (
     <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-md transition-all">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
@@ -63,6 +67,18 @@ export function Header({
                 </svg>
                 <span>Dashboard</span>
               </button>
+
+              {isOrgAdmin && (
+                <button
+                  onClick={onAdminPanelClick}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shadow-2xs"
+                >
+                  <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                  </svg>
+                  <span>College Admin</span>
+                </button>
+              )}
 
               <button
                 onClick={onSignOut}

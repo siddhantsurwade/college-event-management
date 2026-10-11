@@ -523,3 +523,29 @@ export async function cancelEvent(eventId) {
     return { error: err.message }
   }
 }
+
+/**
+ * Fetches read-only college administrator panel data (organization details,
+ * hosting groups, organizer assignments, and event statistics).
+ * Database enforces that only organization admins of target_org_id can execute this.
+ */
+export async function fetchCollegeAdminPanelData(organizationId) {
+  if (!organizationId) {
+    return { data: null, error: 'Organization ID is required.' }
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('get_organization_admin_panel_data', {
+      target_org_id: organizationId,
+    })
+
+    if (error) {
+      return { data: null, error: error.message }
+    }
+
+    return { data, error: null }
+  } catch (err) {
+    return { data: null, error: err.message || 'Failed to load college administrator panel.' }
+  }
+}
+

@@ -136,4 +136,44 @@ Tested with real Supabase Auth sessions:
 - Replaced raw 429 error text with a friendly, user-facing notice explaining temporary service throttling without fabricating an exact cooldown time.
 - Added `PASSWORD_RECOVERY` event listener in `ResetPasswordPage` for seamless token exchange into the password reset view.
 
+---
+
+## 7. Milestone 4 (Part 1): Read-Only College Administrator Panel
+
+### A. Database Security & Server RPC (`supabase/04_college_admin_panel.sql`)
+1. **Helper Security Definer Function (`public.is_organization_admin`):**
+   - Cryptographically verifies if `auth.uid()` has an active assignment in `public.organization_admins` for `target_org_id`.
+   - Explicitly revoked from `anon`.
+2. **Server-Side RPC Aggregator (`public.get_organization_admin_panel_data`):**
+   - Strictly guards access: Throws `42501` exception if caller is not an organization admin of `target_org_id`.
+   - Aggregates organization details, college-level administrators, hosting groups, active event tallies, and assigned club organizers with email addresses.
+   - Bypasses PostgREST client limitations on `auth.users` securely using internal `SECURITY DEFINER` with search path hardening.
+3. **Table RLS Isolation:**
+   - `public.group_admins` SELECT policy isolates rows: Ordinary students receive 0 rows, club organizers only see their own row, and anonymous visitors are rejected with `42501`.
+
+### B. Frontend Implementation
+1. **Routing & Navigation (`src/utils/useRouter.js`):**
+   - Registered `#/admin` and `#/admin/groups` in custom hash router.
+   - Added `navigateToAdmin` hook action.
+   - Header conditionally exposes a dedicated "College Admin" badge button when `profile?.isOrgAdmin` is true.
+   - Route protection redirects unauthenticated visitors to `#/login`.
+2. **Administrator Panel (`src/components/CollegeAdminPanel.jsx`):**
+   - Displays organization metrics: Total Groups (5), Assigned Club Organizers (3), Unassigned Groups (3), Total Tracked Events (10).
+   - Lists college-level administrators with roles and assignment dates.
+   - Search and category pill filtering (Student Chapter, Sports Council, Welfare Cell, Technical Club, Council).
+   - Detailed group directory with event counters (Published, Draft, Blocked) and organizer assignment rosters.
+   - Clearly marks unassigned groups with an informational notice.
+   - Contains clear read-only scope banner clarifying that assignment modification and invitation features are reserved for future tasks.
+   - Provides honest "Access Denied" fallback if accessed by unauthorized roles.
+
+### C. Automated Security & Access Verification (`verify-milestone4-admin-panel.js`)
+- Tested route parsing (`#/admin` and `#/admin/groups`) (PASSED).
+- Verified anonymous direct API calls to RPC and `group_admins` table are rejected (PASSED).
+- Verified ordinary student session is denied RPC access and sees 0 rows in `group_admins` (PASSED).
+- Verified club organizer session is denied RPC access and can only see their own 1 assignment (PASSED).
+- Verified cross-organization queries with fake organization IDs are rejected (PASSED).
+- Verified all 5 pilot hosting groups exist under `Campus Engineering College` (PASSED).
+- Total: **17/17 checks passed**, zero recovery emails dispatched.
+
+
 

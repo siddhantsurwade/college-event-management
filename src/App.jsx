@@ -14,6 +14,7 @@ import { EventDetail } from './components/EventDetail'
 import { LoginPage } from './components/LoginPage'
 import { ResetPasswordPage } from './components/ResetPasswordPage'
 import { OrganizerDashboard } from './components/OrganizerDashboard'
+import { CollegeAdminPanel } from './components/CollegeAdminPanel'
 import { EventForm } from './components/EventForm'
 import { Footer } from './components/Footer'
 
@@ -26,6 +27,7 @@ export default function App() {
     navigateToLogin,
     navigateToResetPassword,
     navigateToDashboard,
+    navigateToAdmin,
     navigateToNewEvent,
     navigateToEditEvent,
   } = useRouter()
@@ -201,8 +203,8 @@ export default function App() {
 
   // Route protection redirects
   if (!isAuthChecking) {
-    if ((route === 'dashboard' || route === 'event-new' || route === 'event-edit') && !authUser) {
-      // Unauthenticated access to dashboard redirects to login
+    if ((route === 'dashboard' || route === 'event-new' || route === 'event-edit' || route === 'admin') && !authUser) {
+      // Unauthenticated access to dashboard/admin redirects to login
       navigateToLogin()
       return null
     }
@@ -223,13 +225,14 @@ export default function App() {
         onLogoClick={navigateToListing}
         onOrganizerClick={navigateToLogin}
         onDashboardClick={navigateToDashboard}
+        onAdminPanelClick={navigateToAdmin}
         onSignOut={handleSignOut}
       />
 
       {/* Main Content Area */}
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {/* Loading state for auth session check on refresh */}
-        {isAuthChecking && (route === 'dashboard' || route === 'event-new' || route === 'event-edit') ? (
+        {isAuthChecking && (route === 'dashboard' || route === 'event-new' || route === 'event-edit' || route === 'admin') ? (
           <div className="space-y-6 max-w-4xl mx-auto py-12 animate-pulse">
             <div className="h-32 rounded-3xl bg-slate-200"></div>
             <div className="h-40 rounded-2xl bg-slate-200"></div>
@@ -254,8 +257,17 @@ export default function App() {
               setSelectedEditEvent(ev)
               navigateToEditEvent(ev.uuid)
             }}
+            onAdminPanelClick={navigateToAdmin}
             onSignOut={handleSignOut}
             onBackToEvents={navigateToListing}
+          />
+        ) : route === 'admin' ? (
+          <CollegeAdminPanel
+            user={authUser}
+            profile={organizerProfile}
+            onBackToDashboard={navigateToDashboard}
+            onBackToEvents={navigateToListing}
+            onSignOut={handleSignOut}
           />
         ) : route === 'event-new' ? (
           <EventForm

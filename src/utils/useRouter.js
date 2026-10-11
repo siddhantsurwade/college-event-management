@@ -25,7 +25,12 @@ export function parseRoute() {
     return { route: 'dashboard', eventId: null }
   }
 
-  // 2. Auth routes
+  // 2. College Admin Panel routes
+  if (cleanHash === 'admin' || cleanHash === 'admin/groups') {
+    return { route: 'admin', eventId: null }
+  }
+
+  // 3. Auth routes
   if (cleanHash.startsWith('login')) {
     return { route: 'login', eventId: null }
   }
@@ -103,6 +108,11 @@ export function useRouter() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
+  const navigateToAdmin = useCallback(() => {
+    window.location.hash = '#/admin'
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
   const navigateToNewEvent = useCallback(() => {
     window.location.hash = '#/dashboard/new'
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -121,6 +131,7 @@ export function useRouter() {
     navigateToLogin,
     navigateToResetPassword,
     navigateToDashboard,
+    navigateToAdmin,
     navigateToNewEvent,
     navigateToEditEvent,
   }
