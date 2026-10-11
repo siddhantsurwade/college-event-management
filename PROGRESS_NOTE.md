@@ -120,3 +120,20 @@ Tested with real Supabase Auth sessions:
   - Authorized access to view, draft, publish, and edit events across all clubs and departments.
   - Row Level Security (RLS) policies verified for authenticated session.
 
+---
+
+## 6. Auth Email Configuration & Password Recovery Hardening
+
+### A. Email Service Inspection (via ClickHouse Unified Logs)
+- **Email Delivery Provider:** Built-in Supabase mailer (`mail_from: noreply@mail.app.supabase.io`). Custom SMTP is not currently configured.
+- **Account Eligibility:** Confirmed eligible. `the.radiant.duke.358@gmail.com` is a valid, confirmed user in `auth.users`.
+- **Redirect Route Alignment:** Validated that `redirectTo` in `requestPasswordReset` directs to `${window.location.origin}/#reset-password`, perfectly matching the hash-router route `reset-password`.
+- **Rate Limit Cause:** Built-in default mail service enforces an hourly project-level quota (~3–4 emails/hr). Prior test executions exhausted this quota, resulting in `429: email rate limit exceeded` (`over_email_send_rate_limit`).
+
+### B. Client Hardening & Friendly Messaging ([`ResetPasswordPage.jsx`](file:///c:/Users/Siddhant/college-events/src/components/ResetPasswordPage.jsx))
+- Guarded `handleSendResetEmail` against duplicate submissions (`if (isLoading) return`).
+- Form controls (`input` and submit `button`) are disabled while the request is pending, accompanied by a visual loading spinner.
+- Replaced raw 429 error text with a friendly, user-facing notice explaining temporary service throttling without fabricating an exact cooldown time.
+- Added `PASSWORD_RECOVERY` event listener in `ResetPasswordPage` for seamless token exchange into the password reset view.
+
+

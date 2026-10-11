@@ -24,11 +24,26 @@ export function ResetPasswordPage({ onBackToLogin, onBackToEvents }) {
       }
     }
     checkSession()
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsRecoverySession(true)
+      }
+    })
+
+    return () => {
+      if (authListener?.subscription) {
+        authListener.subscription.unsubscribe()
+      }
+    }
   }, [])
 
   const handleSendResetEmail = async (e) => {
     e.preventDefault()
-    if (!email.trim()) {
+    if (isLoading) return
+
+    const trimmedEmail = email.trim()
+    if (!trimmedEmail) {
       setErrorMessage('Please enter your campus email address.')
       return
     }
@@ -38,13 +53,24 @@ export function ResetPasswordPage({ onBackToLogin, onBackToEvents }) {
     setStatusMessage(null)
 
     try {
-      const result = await requestPasswordReset(email)
+      const result = await requestPasswordReset(trimmedEmail)
 
       if (result.error) {
-        setErrorMessage(result.error)
+        const lowerErr = result.error.toLowerCase()
+        if (
+          lowerErr.includes('rate limit') ||
+          lowerErr.includes('429') ||
+          lowerErr.includes('over_email_send_rate_limit')
+        ) {
+          setErrorMessage(
+            'Email delivery rate limit reached. The authentication mail service temporarily throttles recovery requests to protect against abuse. Please wait a short while and try again, or contact your campus administrator for assistance.'
+          )
+        } else {
+          setErrorMessage(result.error)
+        }
       } else {
         setStatusMessage(
-          `Password reset link has been dispatched to ${email.trim()}. Please check your inbox and follow the instructions.`
+          `Password reset link has been dispatched to ${trimmedEmail}. Please check your inbox and follow the instructions.`
         )
       }
     } catch (err) {
@@ -56,6 +82,7 @@ export function ResetPasswordPage({ onBackToLogin, onBackToEvents }) {
 
   const handleUpdatePassword = async (e) => {
     e.preventDefault()
+    if (isLoading) return
     if (!newPassword || newPassword.length < 6) {
       setErrorMessage('Password must be at least 6 characters long.')
       return
@@ -144,10 +171,11 @@ export function ResetPasswordPage({ onBackToLogin, onBackToEvents }) {
                 id="new-password"
                 type="password"
                 required
+                disabled={isLoading}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="At least 6 characters"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 disabled:bg-slate-50 transition-all"
               />
             </div>
 
@@ -159,10 +187,11 @@ export function ResetPasswordPage({ onBackToLogin, onBackToEvents }) {
                 id="confirm-password"
                 type="password"
                 required
+                disabled={isLoading}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter new password"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 disabled:bg-slate-50 transition-all"
               />
             </div>
 
@@ -171,7 +200,17 @@ export function ResetPasswordPage({ onBackToLogin, onBackToEvents }) {
               disabled={isLoading}
               className="w-full mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-700 active:bg-indigo-800 disabled:opacity-60 transition-all cursor-pointer"
             >
-              {isLoading ? 'Updating Password...' : 'Save New Password'}
+              {isLoading ? (
+                <>
+                  <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                  </svg>
+                  <span>Updating Password...</span>
+                </>
+              ) : (
+                <span>Save New Password</span>
+              )}
             </button>
           </form>
         ) : (
@@ -185,10 +224,11 @@ export function ResetPasswordPage({ onBackToLogin, onBackToEvents }) {
                 type="email"
                 required
                 autoFocus
+                disabled={isLoading}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="organizer@campus.edu"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 disabled:bg-slate-50 transition-all"
               />
             </div>
 
@@ -197,7 +237,17 @@ export function ResetPasswordPage({ onBackToLogin, onBackToEvents }) {
               disabled={isLoading}
               className="w-full mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-700 active:bg-indigo-800 disabled:opacity-60 transition-all cursor-pointer"
             >
-              {isLoading ? 'Sending Link...' : 'Send Password Reset Email'}
+              {isLoading ? (
+                <>
+                  <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                  </svg>
+                  <span>Sending Recovery Link...</span>
+                </>
+              ) : (
+                <span>Send Password Reset Email</span>
+              )}
             </button>
           </form>
         )}
