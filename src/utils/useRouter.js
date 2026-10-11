@@ -56,6 +56,10 @@ export function parseRoute() {
   return { route: 'listing', eventId: null }
 }
 
+export function getEventIdFromUrl() {
+  return parseRoute().eventId
+}
+
 export function useRouter() {
   const [currentRouteState, setCurrentRouteState] = useState(() => parseRoute())
 

@@ -94,3 +94,21 @@ Tested with real Supabase Auth sessions:
 ## 4. Code Quality & Build Checks
 - **Linter (`npm run lint`):** Oxlint passed with **0 warnings and 0 errors**.
 - **Production Build (`npm run build`):** Vite 8 produced clean production bundle in ~190ms with 0 dynamic import notices.
+
+---
+
+## 5. Permanent Administrator Account Setup & Role Constraint Verification
+
+### A. Role Constraint Inspection
+- Inspected PostgreSQL database constraint on `public.organization_admins`:
+  ```sql
+  CHECK ((role = ANY (ARRAY['owner'::text, 'admin'::text])))
+  ```
+- **Correction:** Validated that the actual database constraint requires `role` to be either `'owner'` or `'admin'`. Any references to non-schema roles (such as `"dean"`) are invalid and would trigger check constraint violations. The valid role `'admin'` will be assigned upon account creation.
+
+### B. Secure Account Provisioning Workflow
+- Created local interactive CLI script [`register-admin-account.js`](file:///c:/Users/Siddhant/college-events/register-admin-account.js) (`npm run register-admin`).
+- Allows the user to enter their real email and private password locally with masked terminal input (`*`), ensuring passwords are never transmitted or exposed in chat logs.
+- Preserves all existing walkthrough accounts (`m3.test.admin.a@campus.edu`, `m3.test.admin.b@campus.edu`, `m3.test.admin.c@campus.edu`, `m3.test.student@campus.edu`) and demo events intact.
+- Upon receiving the administrator's email, the trusted Supabase connection will link the user record to `public.organization_admins` with `role = 'admin'` for campus-wide access over all groups and events.
+

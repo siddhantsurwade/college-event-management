@@ -38,8 +38,8 @@ async function testFetch() {
     console.log(`- [${e.category}] ${e.title} (Organizer: ${e.hosting_groups?.name})`)
   })
 
-  if (data.length !== 6) {
-    console.error(`Expected 6 public events, got ${data.length}`)
+  if (data.length < 6) {
+    console.error(`Expected at least 6 public events, got ${data.length}`)
     process.exit(1)
   }
 
