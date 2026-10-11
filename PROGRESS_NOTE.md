@@ -109,6 +109,14 @@ Tested with real Supabase Auth sessions:
 ### B. Secure Account Provisioning Workflow
 - Created local interactive CLI script [`register-admin-account.js`](file:///c:/Users/Siddhant/college-events/register-admin-account.js) (`npm run register-admin`).
 - Allows the user to enter their real email and private password locally with masked terminal input (`*`), ensuring passwords are never transmitted or exposed in chat logs.
-- Preserves all existing walkthrough accounts (`m3.test.admin.a@campus.edu`, `m3.test.admin.b@campus.edu`, `m3.test.admin.c@campus.edu`, `m3.test.student@campus.edu`) and demo events intact.
-- Upon receiving the administrator's email, the trusted Supabase connection will link the user record to `public.organization_admins` with `role = 'admin'` for campus-wide access over all groups and events.
+- Preserved all existing walkthrough accounts (`m3.test.admin.a@campus.edu`, `m3.test.admin.b@campus.edu`, `m3.test.admin.c@campus.edu`, `m3.test.student@campus.edu`) and events intact.
+
+### C. Administrator Assignment & Verification
+- **User Located:** `the.radiant.duke.358@gmail.com` (UUID: `e89daae5-d735-458b-8c21-f998899d30fa`).
+- **Email Confirmation:** Account was confirmed automatically upon registration (`email_confirmed_at: 2026-10-11 18:35:01.80259+00`).
+- **Membership Inserted:** Added to `public.organization_admins` (`membership_id: cdce6ddc-4b49-4160-8886-bb892028a702`, `organization_id: a0000000-0000-0000-0000-000000000001`, `role: admin`).
+- **Permissions Verified:**
+  - Full access to all 5 pilot hosting groups under `Campus Engineering College`.
+  - Authorized access to view, draft, publish, and edit events across all clubs and departments.
+  - Row Level Security (RLS) policies verified for authenticated session.
 
