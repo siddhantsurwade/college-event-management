@@ -274,6 +274,14 @@ export default function App() {
             event={null}
             authorizedGroups={organizerProfile?.groups || []}
             organizationId={organizerProfile?.organizationId}
+            onRefreshProfile={async () => {
+              if (authUser?.id) {
+                const fresh = await fetchOrganizerProfile(authUser.id)
+                setOrganizerProfile(fresh)
+                return fresh
+              }
+              return null
+            }}
             onSaveSuccess={() => {
               setPublicReloadTrigger((p) => p + 1)
               navigateToDashboard()
@@ -285,6 +293,14 @@ export default function App() {
             event={editingEvent}
             authorizedGroups={organizerProfile?.groups || []}
             organizationId={organizerProfile?.organizationId}
+            onRefreshProfile={async () => {
+              if (authUser?.id) {
+                const fresh = await fetchOrganizerProfile(authUser.id)
+                setOrganizerProfile(fresh)
+                return fresh
+              }
+              return null
+            }}
             onSaveSuccess={() => {
               setPublicReloadTrigger((p) => p + 1)
               navigateToDashboard()

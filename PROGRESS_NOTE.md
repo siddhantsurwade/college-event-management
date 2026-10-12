@@ -244,6 +244,48 @@ Tested with real Supabase Auth sessions:
 - **Total:** **26/26 passed**, 0 failed. Full Milestone 4 test suite (`npm run test:milestone4`): **43/43 passed**.
 - Code quality: Oxlint 0 warnings/0 errors; Vite production bundle built successfully.
 
+---
 
+## Usability Corrections (Post-Revocation Handling & Assignment Dialog Polish)
 
+### A. Zero-Row Update Handling & PostgREST Coercion Bug Fix
+1. **Root Cause Analysis:**
+   - When an active organizer session is revoked and subsequently attempts to save changes on an already open event form, PostgreSQL Row-Level Security (RLS) silently filters out the record from the update statement (`UPDATE 0`).
+   - Calling `.single()` on `.update(...).select()` caused PostgREST to return error `PGRST116: "Cannot coerce the result to a single JSON object."`
+2. **Implementation (`src/lib/supabase.js`):**
+   - Replaced `.update(...).select().single()` with `.update(...).select()`.
+   - Explicitly handled zero-row responses (`!data || data.length === 0`) and caught any `PGRST116` / coercion errors.
+   - Set return signature: `{ event: null, error: 'This event is unavailable or you no longer have permission to edit it.', zeroRows: true }`.
+   - Also hardened `publishEvent`, `unpublishEvent`, and `cancelEvent` against zero-row silent failures.
+3. **Frontend Feedback & Refresh (`src/components/EventForm.jsx`):**
+   - In `EventForm.jsx`, when an update fails with `zeroRows: true`, permissions are automatically re-fetched via `onRefreshProfile` and `fetchOrganizerProfile`.
+   - If the refreshed profile confirms the user is no longer assigned to the event's hosting group, the user is given a specific, verified explanation:
+     > *"Your organizer access for this group was revoked. You no longer have permission to edit this event."*
+   - Otherwise, the plain fallback message is shown:
+     > *"This event is unavailable or you no longer have permission to edit it."*
+   - The error alert banner provides a prominent **"Return to Dashboard"** action button.
 
+### B. Role Renaming ("Club Coordinator / Co-organizer")
+- Renamed display label from `"Faculty / Staff Coordinator"` to **`"Club Coordinator / Co-organizer"`** across the application:
+  - Role selection cards in [`CollegeAdminPanel.jsx`](file:///c:/Users/Siddhant/college-events/src/components/CollegeAdminPanel.jsx).
+  - Role confirmation review cards and assignment success notifications.
+  - Organization admins and hosting group rosters table badges.
+  - Organizer badges in [`OrganizerDashboard.jsx`](file:///c:/Users/Siddhant/college-events/src/components/OrganizerDashboard.jsx).
+  - Clarified in description that this role can be held by either a student or a staff member.
+- Strictly preserved the underlying database role value (`'coordinator'`) and database check constraint (`group_admins_role_check`).
+
+### C. Cleaned Assignment & Revocation Dialogs
+- **Removed internal database jargon:** Removed raw constraint expressions (`role IN ('lead', 'coordinator')`), monospace database role codes (`lead`, `coordinator`), and technical Row Level Security (RLS) explanations.
+- **Clear, human-readable permissions:** Replaced technical jargon with plain, direct explanations ("Permissions Granted: Allows this member to create, draft, publish, and manage events...").
+- **Clear confirmation preview:** Kept Account Email, Hosting Group, Assigned Role, and Parent Organization distinct and easily verifiable before final confirmation.
+- **Clear revocation scope:** Maintained transparent confirmation stating that only the specific club assignment is revoked, while user login credentials, memberships in other groups, and existing events are preserved.
+
+### D. Automated Verification (`verify-usability-corrections.js` & `verify-milestone4-organizer-assignment.js`)
+- Authorized organizer edit successfully updates stored event in database: **PASSED**
+- Revoked organizer edit returns 0 rows updated cleanly (no JSON coercion error): **PASSED**
+- Stored event in database remains completely unmodified following revoked edit attempt: **PASSED**
+- `saveOrganizerEvent` contract returns `zeroRows: true` with clean permission error: **PASSED**
+- Duplicate assignment prevention remains intact: **PASSED**
+- Event and user records preserved: **PASSED**
+- Permanent administrator (`the.radiant.duke.358@gmail.com`) invariance: **PASSED**
+- Comprehensive verification suite: **12/12 passed** on usability script; **26/26 passed** on core assignment script; **0 linter errors**.

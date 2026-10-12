@@ -279,8 +279,8 @@ export function OrganizerDashboard({
                     {g.department || g.category}
                   </p>
                 </div>
-                <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 capitalize">
-                  {g.role || 'Admin'}
+                <span className="shrink-0 text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
+                  {g.role === 'coordinator' ? 'Club Coordinator / Co-organizer' : g.role === 'lead' ? 'Lead Organizer' : g.role || 'Organizer'}
                 </span>
               </div>
             </div>

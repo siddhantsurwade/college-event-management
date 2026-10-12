@@ -154,7 +154,8 @@ export function CollegeAdminPanel({
   const existingRoleInGroup = useMemo(() => {
     if (!foundUser || !selectedGroupObj) return null
     const existing = (selectedGroupObj.organizers || []).find((org) => org.user_id === foundUser.id)
-    return existing ? existing.role : null
+    if (!existing) return null
+    return existing.role === 'lead' ? 'Lead Organizer' : 'Club Coordinator / Co-organizer'
   }, [foundUser, selectedGroupObj])
 
   // --------------------------------------------------------------------------
@@ -220,7 +221,7 @@ export function CollegeAdminPanel({
       setAssignError(res.error)
     } else {
       const groupName = selectedGroupObj?.name || 'hosting group'
-      const roleLabel = targetRole === 'lead' ? 'Lead Organizer' : 'Faculty / Staff Coordinator'
+      const roleLabel = targetRole === 'lead' ? 'Lead Organizer' : 'Club Coordinator / Co-organizer'
       setNotification({
         type: 'success',
         message: `Successfully assigned ${foundUser.email} as ${roleLabel} for ${groupName}.`,
@@ -386,7 +387,7 @@ export function CollegeAdminPanel({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
           </svg>
           <div>
-            <strong className="text-white">Milestone 4 — Access Management:</strong> Organization administrators can find confirmed accounts by exact email, assign valid organizer roles (<code className="text-purple-300">lead</code>, <code className="text-purple-300">coordinator</code>), prevent duplicate assignments, and revoke access with immediate Row Level Security enforcement.
+            <strong className="text-white">Milestone 4 — Access Management:</strong> Organization administrators can find confirmed accounts by exact email, assign club-organizer roles (Lead Organizer, Club Coordinator / Co-organizer), prevent duplicate assignments, and manage access with immediate effect.
           </div>
         </div>
       </div>
@@ -722,13 +723,13 @@ export function CollegeAdminPanel({
                                     </td>
                                     <td className="py-3 px-4">
                                       <span
-                                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                                           org.role === 'lead'
                                             ? 'bg-indigo-100 text-indigo-800 border border-indigo-200'
                                             : 'bg-teal-100 text-teal-800 border border-teal-200'
                                         }`}
                                       >
-                                        {org.role === 'lead' ? 'Lead Organizer' : 'Coordinator'}
+                                        {org.role === 'lead' ? 'Lead Organizer' : 'Club Coordinator / Co-organizer'}
                                       </span>
                                     </td>
                                     <td className="py-3 px-4 text-slate-600">
@@ -918,16 +919,11 @@ export function CollegeAdminPanel({
                   </select>
                 </div>
 
-                {/* Role Selector (Inspected Live Schema Constraint: role IN ('lead', 'coordinator')) */}
+                {/* Role Selector */}
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                      Organizer Role
-                    </label>
-                    <span className="text-[10px] font-semibold text-indigo-600">
-                      Database Constraint: role IN ('lead', 'coordinator')
-                    </span>
-                  </div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                    Organizer Role
+                  </label>
 
                   <div className="grid grid-cols-2 gap-2 pt-0.5">
                     <button
@@ -939,14 +935,11 @@ export function CollegeAdminPanel({
                           : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      <div className="text-xs font-bold flex items-center justify-between">
-                        <span>Lead Organizer</span>
-                        <code className="text-[10px] bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded font-mono">
-                          lead
-                        </code>
+                      <div className="text-xs font-bold text-slate-900">
+                        Lead Organizer
                       </div>
                       <p className="mt-1 text-[11px] text-slate-500 leading-tight">
-                        Primary student club lead or chair with full event drafting & publishing authority.
+                        Primary club lead with full event drafting, editing, and publishing authority.
                       </p>
                     </button>
 
@@ -959,14 +952,11 @@ export function CollegeAdminPanel({
                           : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      <div className="text-xs font-bold flex items-center justify-between">
-                        <span>Faculty / Coordinator</span>
-                        <code className="text-[10px] bg-teal-100 text-teal-800 px-1.5 py-0.5 rounded font-mono">
-                          coordinator
-                        </code>
+                      <div className="text-xs font-bold text-slate-900">
+                        Club Coordinator / Co-organizer
                       </div>
                       <p className="mt-1 text-[11px] text-slate-500 leading-tight">
-                        Faculty advisor or department coordinator overseeing official club activities.
+                        Student or staff co-organizer assisting with event planning, drafting, and coordination.
                       </p>
                     </button>
                   </div>
@@ -1028,8 +1018,8 @@ export function CollegeAdminPanel({
 
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between py-1.5 border-b border-purple-200/50">
                       <dt className="text-slate-500 font-medium">Assigned Role:</dt>
-                      <dd className="font-bold text-slate-900 capitalize">
-                        {targetRole === 'lead' ? 'Lead Organizer' : 'Faculty / Staff Coordinator'} ({targetRole})
+                      <dd className="font-bold text-slate-900">
+                        {targetRole === 'lead' ? 'Lead Organizer' : 'Club Coordinator / Co-organizer'}
                       </dd>
                     </div>
 
@@ -1041,11 +1031,11 @@ export function CollegeAdminPanel({
                 </div>
 
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600 space-y-1">
-                  <div className="font-semibold text-slate-900">Permission Effect:</div>
+                  <div className="font-semibold text-slate-900">Permissions Granted:</div>
                   <ul className="list-disc pl-4 space-y-0.5">
-                    <li>This user will immediately be authorized to create, edit, publish, and cancel events for <strong>{selectedGroupObj.name}</strong>.</li>
-                    <li>Row Level Security (RLS) dynamically evaluates group assignments on every event write operation.</li>
-                    <li>Multiple organizers can be assigned to the same group.</li>
+                    <li>Allows this member to create, draft, publish, and manage events for <strong>{selectedGroupObj.name}</strong>.</li>
+                    <li>Permissions take effect immediately upon confirmation.</li>
+                    <li>Multiple organizers can co-manage this group.</li>
                   </ul>
                 </div>
 
@@ -1129,32 +1119,32 @@ export function CollegeAdminPanel({
                   Group: <strong className="text-slate-800">{revokeModalData.groupName}</strong>
                 </div>
                 <div className="text-slate-500 text-xs">
-                  Role: <span className="capitalize font-semibold text-slate-800">{revokeModalData.role}</span>
+                  Role: <strong className="text-slate-800">{revokeModalData.role === 'lead' ? 'Lead Organizer' : 'Club Coordinator / Co-organizer'}</strong>
                 </div>
               </div>
             </div>
 
-            {/* Guarantees list (Requirement: 'Remove only that group assignment; preserve the account, other memberships and events') */}
+            {/* Scope of removal */}
             <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3.5 text-[11px] text-emerald-950 space-y-1.5">
-              <div className="font-bold flex items-center gap-1.5 text-emerald-900">
-                <span>Scope of Removal:</span>
+              <div className="font-bold text-emerald-900">
+                Scope of Removal:
               </div>
               <ul className="space-y-1 pl-1">
                 <li className="flex items-start gap-1.5">
                   <span className="text-emerald-700 font-bold">✓</span>
-                  <span><strong>Only this group assignment</strong> will be removed from <code className="bg-emerald-100/80 px-1 rounded text-[10px]">group_admins</code>.</span>
+                  <span><strong>Only this club assignment</strong> will be removed.</span>
                 </li>
                 <li className="flex items-start gap-1.5">
                   <span className="text-emerald-700 font-bold">✓</span>
-                  <span>The user account (<strong>{revokeModalData.email}</strong>) and login credentials are fully preserved.</span>
+                  <span>The user account (<strong>{revokeModalData.email}</strong>) and login credentials remain fully active.</span>
                 </li>
                 <li className="flex items-start gap-1.5">
                   <span className="text-emerald-700 font-bold">✓</span>
-                  <span>Other memberships in other hosting groups and all created events are preserved.</span>
+                  <span>Any memberships in other groups and all published/draft events are preserved.</span>
                 </li>
                 <li className="flex items-start gap-1.5">
                   <span className="text-rose-600 font-bold">⚠️</span>
-                  <span><strong>Immediate write denial:</strong> Subsequent event creations or updates by this user will be blocked immediately by database Row Level Security, even if their session remains open.</span>
+                  <span><strong>Immediate update:</strong> They will immediately lose permission to create, edit, or publish events for this group, even if their session remains open.</span>
                 </li>
               </ul>
             </div>

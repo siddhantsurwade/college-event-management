@@ -463,10 +463,27 @@ export async function saveOrganizerEvent(eventPayload, isNew = false) {
         .update(updatePayload)
         .eq('id', eventPayload.id)
         .select()
-        .single()
 
-      if (error) return { event: null, error: error.message }
-      return { event: data, error: null }
+      if (error) {
+        if (error.code === 'PGRST116' || error.message?.includes('coerce')) {
+          return {
+            event: null,
+            error: 'This event is unavailable or you no longer have permission to edit it.',
+            zeroRows: true,
+          }
+        }
+        return { event: null, error: error.message, zeroRows: false }
+      }
+
+      if (!data || data.length === 0) {
+        return {
+          event: null,
+          error: 'This event is unavailable or you no longer have permission to edit it.',
+          zeroRows: true,
+        }
+      }
+
+      return { event: data[0], error: null }
     }
   } catch (err) {
     return { event: null, error: err.message || 'Failed to save event' }
@@ -478,15 +495,24 @@ export async function saveOrganizerEvent(eventPayload, isNew = false) {
  */
 export async function publishEvent(eventId) {
   try {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('events')
       .update({ status: 'published' })
       .eq('id', eventId)
+      .select()
 
-    if (error) return { error: error.message }
+    if (error) {
+      if (error.code === 'PGRST116' || error.message?.includes('coerce')) {
+        return { error: 'This event is unavailable or you no longer have permission to edit it.' }
+      }
+      return { error: error.message }
+    }
+    if (!data || data.length === 0) {
+      return { error: 'This event is unavailable or you no longer have permission to edit it.' }
+    }
     return { error: null }
   } catch (err) {
-    return { error: err.message }
+    return { error: err.message || 'Error publishing event.' }
   }
 }
 
@@ -495,15 +521,24 @@ export async function publishEvent(eventId) {
  */
 export async function unpublishEvent(eventId) {
   try {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('events')
       .update({ status: 'draft' })
       .eq('id', eventId)
+      .select()
 
-    if (error) return { error: error.message }
+    if (error) {
+      if (error.code === 'PGRST116' || error.message?.includes('coerce')) {
+        return { error: 'This event is unavailable or you no longer have permission to edit it.' }
+      }
+      return { error: error.message }
+    }
+    if (!data || data.length === 0) {
+      return { error: 'This event is unavailable or you no longer have permission to edit it.' }
+    }
     return { error: null }
   } catch (err) {
-    return { error: err.message }
+    return { error: err.message || 'Error unpublishing event.' }
   }
 }
 
@@ -512,15 +547,24 @@ export async function unpublishEvent(eventId) {
  */
 export async function cancelEvent(eventId) {
   try {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('events')
       .update({ status: 'cancelled' })
       .eq('id', eventId)
+      .select()
 
-    if (error) return { error: error.message }
+    if (error) {
+      if (error.code === 'PGRST116' || error.message?.includes('coerce')) {
+        return { error: 'This event is unavailable or you no longer have permission to edit it.' }
+      }
+      return { error: error.message }
+    }
+    if (!data || data.length === 0) {
+      return { error: 'This event is unavailable or you no longer have permission to edit it.' }
+    }
     return { error: null }
   } catch (err) {
-    return { error: err.message }
+    return { error: err.message || 'Error cancelling event.' }
   }
 }
 

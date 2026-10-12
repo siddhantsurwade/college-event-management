@@ -1,11 +1,17 @@
 import React, { useState } from 'react'
 import { isoToIstInput, istInputToIso } from '../utils/dateUtils'
-import { saveOrganizerEvent, isValidUrl } from '../lib/supabase'
+import {
+  saveOrganizerEvent,
+  isValidUrl,
+  getCurrentUserSession,
+  fetchOrganizerProfile,
+} from '../lib/supabase'
 
 export function EventForm({
   event = null, // null for create, object for edit
   authorizedGroups = [],
   organizationId = null,
+  onRefreshProfile = null,
   onSaveSuccess,
   onCancel,
 }) {
@@ -120,8 +126,46 @@ export function EventForm({
       const result = await saveOrganizerEvent(payload, !isEditing)
 
       if (result.error) {
-        setServerError(result.error)
+        let message = result.error
+        let isRevokedConfirmed = false
+
+        // Handle zero-row updates or permission errors
+        if (result.zeroRows || result.error?.includes('unavailable') || result.error?.includes('coerce')) {
+          try {
+            // Refresh permissions to verify if this user was removed from the hosting group
+            let freshProfile = null
+            if (onRefreshProfile) {
+              freshProfile = await onRefreshProfile()
+            } else {
+              const { user: currentAuthUser } = await getCurrentUserSession()
+              if (currentAuthUser?.id) {
+                freshProfile = await fetchOrganizerProfile(currentAuthUser.id)
+              }
+            }
+
+            if (freshProfile) {
+              const stillHasGroup =
+                Boolean(freshProfile.isOrgAdmin) ||
+                Boolean(freshProfile.groups?.some((g) => g.id === formData.hostingGroupId))
+
+              if (!stillHasGroup) {
+                isRevokedConfirmed = true
+              }
+            }
+          } catch (profileErr) {
+            console.warn('[CampusPulse] Error checking refreshed permissions:', profileErr)
+          }
+
+          if (isRevokedConfirmed) {
+            message = 'Your organizer access for this group was revoked. You no longer have permission to edit this event.'
+          } else {
+            message = 'This event is unavailable or you no longer have permission to edit it.'
+          }
+        }
+
+        setServerError(message)
         setIsSubmitting(false)
+        return
       } else {
         setIsSubmitting(false)
         if (onSaveSuccess) {
@@ -211,15 +255,27 @@ export function EventForm({
 
       {/* Server Error Alert */}
       {serverError && (
-        <div className="mt-6 rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs text-rose-800">
-          <div className="flex items-start gap-2.5">
-            <svg className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <div>
-              <p className="font-semibold">Unable to Save Event</p>
-              <p className="mt-0.5">{serverError}</p>
+        <div className="mt-6 rounded-2xl bg-rose-50 border border-rose-200 p-4 sm:p-5 text-xs text-rose-800 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <svg className="h-5 w-5 shrink-0 text-rose-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div>
+                <p className="font-bold text-sm text-rose-900">Unable to Save Event</p>
+                <p className="mt-1 text-xs text-rose-700 leading-relaxed">{serverError}</p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={onCancel}
+              className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white font-semibold text-xs hover:bg-slate-800 transition-all cursor-pointer shadow-xs"
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>
+              <span>Return to Dashboard</span>
+            </button>
           </div>
         </div>
       )}
