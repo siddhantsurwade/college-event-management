@@ -175,5 +175,75 @@ Tested with real Supabase Auth sessions:
 - Verified all 5 pilot hosting groups exist under `Campus Engineering College` (PASSED).
 - Total: **17/17 checks passed**, zero recovery emails dispatched.
 
+---
+
+## 8. Milestone 4 (Part 2): Assign and Revoke Club-Organizer Access
+
+**Date:** October 12, 2026  
+**Status:** Implemented, verified in live database, and production-tested.
+
+### A. Live Role Constraint Inspection
+- Inspected the live PostgreSQL constraint on `public.group_admins`:
+  ```sql
+  CONSTRAINT group_admins_role_check CHECK ((role = ANY (ARRAY['lead'::text, 'coordinator'::text])))
+  ```
+- **Constraint Enforcement:** Valid organizer roles are strictly `'lead'` ("Lead Organizer") and `'coordinator'` ("Faculty / Staff Coordinator").
+- Duplicate prevention is backed by unique constraint:
+  ```sql
+  CONSTRAINT uq_group_admin_assignment UNIQUE (hosting_group_id, user_id)
+  ```
+  This allows multiple organizers per hosting group while strictly prohibiting duplicate assignments of the same user to the same group.
+
+### B. Database Security Migration (`supabase/05_assign_revoke_organizers.sql`)
+1. **Row Level Security (RLS) on `public.group_admins`:**
+   - **INSERT:** Restricted via `WITH CHECK` to active organization admins of the hosting group's organization (`EXISTS (SELECT 1 FROM public.organization_admins oa WHERE oa.organization_id = group_admins.organization_id AND oa.user_id = auth.uid())`).
+   - **DELETE:** Restricted via `USING` to active organization admins of that organization.
+   - **Data API Privileges:** Granted `INSERT, DELETE` on `public.group_admins` to `authenticated` so RLS policies can evaluate. Non-admin users attempting direct modifications are blocked with RLS policy violations.
+2. **Secure Account Lookup (`public.find_confirmed_user_by_exact_email`):**
+   - **Access Guard:** Caller must be an authenticated organization admin for `target_org_id` (`is_organization_admin`). Non-admins receive `42501 Access denied`.
+   - **Exact Matching:** Case-insensitive exact match (`lower(u.email) = lower(trim(search_email))`). Wildcard, partial, or user directory enumeration is strictly impossible.
+   - **Privacy Isolation:** Returns only necessary identity information (`id`, `email`, `email_confirmed_at`, `created_at`). Never exposes encrypted passwords, tokens, auth metadata, or unconfirmed accounts.
+3. **Secure Organizer Assignment (`public.assign_group_organizer`):**
+   - Validates caller is organization admin of `target_org_id` (`42501`).
+   - Validates role matches live schema constraint (`lead` or `coordinator`) (`22023`).
+   - Validates hosting group exists in `target_org_id` (`22023`).
+   - Validates target account exists and has confirmed email in `auth.users` (`22023`).
+   - Prevents duplicate assignment for `(hosting_group_id, user_id)` (`23505`).
+   - Supports multiple distinct organizers per group.
+4. **Secure Organizer Revocation (`public.revoke_group_organizer`):**
+   - Validates caller is organization admin of `target_org_id` (`42501`).
+   - Deletes ONLY the target row in `public.group_admins`.
+   - Preserves user account in `auth.users`, other group memberships, and group events.
+   - **Immediate Write Denial:** Because event write RLS policies dynamically check `public.group_admins`, removing the row denies subsequent event inserts and updates immediately on existing active sessions.
+
+### C. Frontend Implementation (`src/components/CollegeAdminPanel.jsx` & `src/lib/supabase.js`)
+1. **Supabase Helpers:**
+   - Added [`findConfirmedUserByEmail`](file:///c:/Users/Siddhant/college-events/src/lib/supabase.js), [`assignGroupOrganizer`](file:///c:/Users/Siddhant/college-events/src/lib/supabase.js), and [`revokeGroupOrganizer`](file:///c:/Users/Siddhant/college-events/src/lib/supabase.js).
+2. **Multi-Step Assignment Modal:**
+   - **Step 1 (Lookup):** Exact email input with loading indicator. Returns honest feedback if account is not found or unconfirmed. Displays verified account confirmation card upon discovery.
+   - **Step 2 (Configure):** Dropdown selector for hosting groups; selector for valid schema roles (`lead` vs `coordinator`). Displays active duplicate warning if user already holds an assignment in the selected group and disables advancement.
+   - **Step 3 (Confirmation Preview):** Explicit review card displaying selected Email, Hosting Group, Role, and Parent Organization before confirming assignment.
+3. **Revocation Modal:**
+   - Detailed confirmation prompt clearly communicating that only the group assignment is removed, while the user account, other memberships, and events remain preserved. Highlights immediate write denial on active sessions.
+4. **Group Roster Controls:**
+   - "Assign Organizer" button per group card and top header.
+   - "Revoke Access" action button in assigned organizers table.
+
+### D. Automated Verification Suite (`verify-milestone4-organizer-assignment.js`)
+- Anonymous direct access to lookup, assign, revoke, and table insert: **PASSED (4/4)**
+- Ordinary student and club organizer self-assignment and revocation blocked: **PASSED (5/5)**
+- Organization admin exact email account lookup and privacy isolation: **PASSED (3/3)**
+- Invalid role rejection (`super_lead` rejected by constraint guard): **PASSED (1/1)**
+- Hosting group boundary and cross-organization rejection: **PASSED (2/2)**
+- Valid organizer assignment with multiple co-organizers per group: **PASSED (2/2)**
+- Duplicate assignment prevention (`23505` constraint violation handled): **PASSED (1/1)**
+- Active session event creation by newly assigned organizer: **PASSED (1/1)**
+- Revocation removes assignment, preserves user account and group events: **PASSED (3/3)**
+- Revocation immediately denies updates and inserts on active existing session: **PASSED (2/2)**
+- Roster cleanup and permanent admin (`the.radiant.duke.358@gmail.com`) invariance: **PASSED (2/2)**
+- **Total:** **26/26 passed**, 0 failed. Full Milestone 4 test suite (`npm run test:milestone4`): **43/43 passed**.
+- Code quality: Oxlint 0 warnings/0 errors; Vite production bundle built successfully.
+
+
 
 

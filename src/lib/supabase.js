@@ -549,3 +549,92 @@ export async function fetchCollegeAdminPanelData(organizationId) {
   }
 }
 
+/**
+ * Look up an existing confirmed account by exact email.
+ * Database security function enforces that only organization admins of target_org_id can execute this.
+ * Returns only necessary identity information (id, email, email_confirmed_at, created_at).
+ */
+export async function findConfirmedUserByEmail(organizationId, email) {
+  if (!organizationId) {
+    return { user: null, error: 'Organization ID is required.' }
+  }
+  const cleanEmail = (email || '').trim()
+  if (!cleanEmail) {
+    return { user: null, error: 'Please enter an email address to search.' }
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('find_confirmed_user_by_exact_email', {
+      target_org_id: organizationId,
+      search_email: cleanEmail,
+    })
+
+    if (error) {
+      return { user: null, error: error.message }
+    }
+
+    if (!data) {
+      return { user: null, error: `No confirmed account found with email "${cleanEmail}".` }
+    }
+
+    return { user: data, error: null }
+  } catch (err) {
+    return { user: null, error: err.message || 'Failed to lookup account.' }
+  }
+}
+
+/**
+ * Assigns an organizer to a hosting group within the organization.
+ * Database enforces organization admin caller check, valid role constraint ('lead' or 'coordinator'),
+ * hosting group bounds, confirmed user check, and duplicate assignment prevention.
+ */
+export async function assignGroupOrganizer({ organizationId, groupId, userId, role }) {
+  if (!organizationId || !groupId || !userId || !role) {
+    return { data: null, error: 'Organization ID, hosting group, user, and role are all required.' }
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('assign_group_organizer', {
+      target_org_id: organizationId,
+      target_group_id: groupId,
+      target_user_id: userId,
+      target_role: role,
+    })
+
+    if (error) {
+      return { data: null, error: error.message }
+    }
+
+    return { data, error: null }
+  } catch (err) {
+    return { data: null, error: err.message || 'Failed to assign organizer.' }
+  }
+}
+
+/**
+ * Revokes a group organizer assignment.
+ * Database enforces organization admin caller check and deletes only that group assignment record.
+ * Preserves the user account, other memberships, and events.
+ */
+export async function revokeGroupOrganizer({ organizationId, assignmentId }) {
+  if (!organizationId || !assignmentId) {
+    return { data: null, error: 'Organization ID and assignment ID are required.' }
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('revoke_group_organizer', {
+      target_org_id: organizationId,
+      target_assignment_id: assignmentId,
+    })
+
+    if (error) {
+      return { data: null, error: error.message }
+    }
+
+    return { data, error: null }
+  } catch (err) {
+    return { data: null, error: err.message || 'Failed to revoke organizer assignment.' }
+  }
+}
+
+
