@@ -289,3 +289,76 @@ Tested with real Supabase Auth sessions:
 - Event and user records preserved: **PASSED**
 - Permanent administrator (`the.radiant.duke.358@gmail.com`) invariance: **PASSED**
 - Comprehensive verification suite: **12/12 passed** on usability script; **26/26 passed** on core assignment script; **0 linter errors**.
+
+---
+
+## Milestone 4: Event Blocking & Unblocking Moderation
+
+### A. Database Security Migration (`supabase/06_event_moderation_block.sql`)
+1. **Hardened Trigger Guard (`guard_event_update`):**
+   - Requires transaction-local setting `campus.moderation_in_progress = 'on'`.
+   - Any direct API update attempting to alter `is_blocked` or edit a blocked event throws error `42501`:
+     > *"Direct modification of event block status is prohibited. Moderation actions must be performed through authorized moderation procedures."*
+   - Club organizers and direct Data API callers are strictly prevented from modifying `is_blocked` or tampering with blocked events.
+2. **Row Level Security & Table Permissions on `public.moderation_actions`:**
+   - Table `moderation_actions` is restricted with RLS:
+     - `SELECT` policy permits read access ONLY if caller is an authorized organization administrator of that organization (`public.is_organization_admin(organization_id)`).
+     - Direct `INSERT`, `UPDATE`, and `DELETE` privileges are completely revoked from `anon` and `authenticated` roles.
+     - Direct table writes cannot be used to forge or tamper with audit records.
+3. **Atomic Moderation RPC (`moderate_event_block_status`):**
+   - **Authentication & Authorization:** Enforces caller authentication (`auth.uid() IS NOT NULL`) and organization admin role (`public.is_organization_admin(target_org_id)`). Violations throw `42501`.
+   - **Cross-Organization Protection:** Rejects events not belonging to the administrator's organization (`P0002`).
+   - **Action Validation:** Accepts strictly `'block'` or `'unblock'` (`22023`).
+   - **Private Reason Enforcement:** Requires a non-empty, trimmed private reason of at least 3 characters (`22023`).
+   - **Concurrency & Repeat Protection:** Locks the event row (`FOR UPDATE`) and validates current block status. Re-blocking an already blocked event or re-unblocking an already unblocked event throws `22023` honestly, preventing duplicate audit entries or false success.
+   - **Lifecycle Status Invariance:** The SQL update strictly alters `is_blocked = (moderation_action = 'block')`. The `status` column (`draft`, `published`, `cancelled`) is never modified. When unblocked, a draft remains private and unpublished.
+   - **Atomic Audit Row Insertion:** Records `organization_id`, `event_id`, `target_event_id`, `moderator_user_id` (`auth.uid()`), `action`, and `reason` in `public.moderation_actions`.
+   - If audit recording fails, the entire transaction rolls back immediately.
+4. **Moderation Events Query RPC (`get_organization_events_for_moderation`):**
+   - Returns all organization events across all lifecycle states (`draft`, `published`, `cancelled`, `blocked`).
+   - Includes joined hosting group metadata, total moderation count, and latest moderation record.
+   - Restricted to organization administrators of that organization (`42501`).
+5. **Private Audit History RPC (`get_organization_event_moderation_history`):**
+   - Returns confidential audit records (actor email, action, reason, timestamp, event title).
+   - Filterable by specific event or available across the whole organization.
+   - Strictly restricted to organization administrators (`42501`).
+
+### B. Frontend Implementation (`CollegeAdminPanel.jsx` & `supabase.js`)
+1. **Admin Panel Moderation View:**
+   - Added tab navigation: **"Clubs & Organizer Directory"** vs **"Event Moderation & Safety"** (with live blocked events counter badge).
+   - Filter bar: search by title/location/summary, filter by block status (`All Events`, `Blocked Only`, `Unblocked Only`), filter by lifecycle status (`All Statuses`, `Published`, `Draft`, `Cancelled`), and filter by hosting group.
+   - Event cards clearly display lifecycle status badges (`Published`, `Draft`, `Cancelled`), moderation badges (`Active / Unblocked`, `Blocked by Admin`), event schedule, venue, and hosting group.
+   - For blocked events, displays latest moderation timestamp and action summary.
+2. **Block / Unblock Modal:**
+   - Clearly explains concrete effects:
+     - **Blocking:** Hides event immediately from public listings and direct public links; organizers can see blocked state in their dashboard but cannot edit it or remove the block; lifecycle status is preserved.
+     - **Unblocking:** Restores public visibility for published/cancelled events; drafts remain strictly private.
+   - Mandatory private reason textarea (minimum 3 characters).
+   - Confirmation review clearly highlights event title, hosting group, and moderator identity.
+3. **Confidential Moderation Audit History Modal:**
+   - View complete chronological audit trail for a specific event or across the entire organization.
+   - Shows action badge (`Blocked` in rose, `Unblocked` in emerald), moderator email, timestamp formatted in IST (+05:30), and private moderation rationale.
+   - Read-only and strictly confidential to organization administrators.
+
+### C. Automated Verification Results (`verify-milestone4-event-moderation.js`)
+- Published event blocking hides from public catalog, UUID query, and slug query: **PASSED (3/3)**
+- Lifecycle status remains "published" while `is_blocked = true`: **PASSED (1/1)**
+- Club organizer cannot edit blocked event (0 rows updated): **PASSED (1/1)**
+- Stored event in database remained completely unmodified after organizer edit attempt: **PASSED (1/1)**
+- Club organizer direct API update to remove `is_blocked` is prohibited: **PASSED (1/1)**
+- Unblocking published event restores public visibility: **PASSED (1/1)**
+- Unblocking draft event preserves draft status and keeps event private from public: **PASSED (3/3)**
+- Anonymous, student, club organizer, and cross-organization moderation RPC denied (42501): **PASSED (4/4)**
+- Direct Data API INSERT on `moderation_actions` denied by database permissions: **PASSED (1/1)**
+- Direct API update on `events.is_blocked` prohibited by trigger: **PASSED (1/1)**
+- Organization administrator can retrieve moderation audit history: **PASSED (1/1)**
+- Audit entry contains event ID, organization, signed-in actor, timestamp, action and reason: **PASSED (1/1)**
+- Audit history table is private (anonymous and student queries return 0 rows): **PASSED (2/2)**
+- Ordinary student and organizer denied audit history RPC (42501): **PASSED (2/2)**
+- Repeated unblock / block rejected honestly without duplicate audit row: **PASSED (2/2)**
+- Missing private reason rejected with 22023 and rolls back event changes: **PASSED (2/2)**
+- Admin Panel Moderation View RPC returns complete event payload: **PASSED (2/2)**
+- Roster cleanup and permanent admin (`the.radiant.duke.358@gmail.com`) invariance: **PASSED (1/1)**
+- **Total:** **33/33 passed**, 0 failed. Full test suite: **71/71 passed** across all active milestone tests.
+- **Code Quality:** Oxlint 0 warnings / 0 errors; Vite production build passes.
+

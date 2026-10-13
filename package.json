@@ -11,8 +11,9 @@
     "test:supabase": "node test-supabase-fetch.js",
     "test:security": "node verify-database-milestone.js",
     "test:milestone3": "node verify-milestone3-auth.js && node verify-frontend-milestone3.js",
-    "test:milestone4": "node verify-milestone4-admin-panel.js && node verify-milestone4-organizer-assignment.js",
+    "test:milestone4": "node verify-milestone4-admin-panel.js && node verify-milestone4-organizer-assignment.js && node verify-milestone4-event-moderation.js",
     "test:milestone4:assign": "node verify-milestone4-organizer-assignment.js",
+    "test:milestone4:moderation": "node verify-milestone4-event-moderation.js",
     "register-admin": "node register-admin-account.js",
     "preview": "vite preview"
   },

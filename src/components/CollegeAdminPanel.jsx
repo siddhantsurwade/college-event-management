@@ -4,6 +4,9 @@ import {
   findConfirmedUserByEmail,
   assignGroupOrganizer,
   revokeGroupOrganizer,
+  fetchOrganizationModerationEvents,
+  moderateEventBlockStatus,
+  fetchEventModerationHistory,
 } from '../lib/supabase'
 
 export function CollegeAdminPanel({
@@ -19,6 +22,27 @@ export function CollegeAdminPanel({
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [reloadTrigger, setReloadTrigger] = useState(0)
+
+  // Navigation tab state: 'directory' (Clubs & Organizers) or 'moderation' (Event Moderation)
+  const [activeAdminTab, setActiveAdminTab] = useState('directory')
+
+  // Moderation state
+  const [moderationEvents, setModerationEvents] = useState([])
+  const [moderationSearch, setModerationSearch] = useState('')
+  const [moderationStatusFilter, setModerationStatusFilter] = useState('all')
+  const [moderationBlockFilter, setModerationBlockFilter] = useState('all')
+  const [moderationGroupFilter, setModerationGroupFilter] = useState('all')
+
+  // Block / Unblock Modal state
+  const [moderationModalData, setModerationModalData] = useState(null) // { event, action: 'block' | 'unblock' }
+  const [moderationReason, setModerationReason] = useState('')
+  const [isSubmittingModeration, setIsSubmittingModeration] = useState(false)
+  const [moderationModalError, setModerationModalError] = useState(null)
+
+  // Audit History Modal state
+  const [auditModalData, setAuditModalData] = useState(null) // { event: ... } or { event: null }
+  const [auditEventsHistory, setAuditEventsHistory] = useState([])
+  const [isAuditLoading, setIsAuditLoading] = useState(false)
 
   // Notification state
   const [notification, setNotification] = useState(null)
@@ -42,7 +66,7 @@ export function CollegeAdminPanel({
 
   const organizationId = profile?.organizationId
 
-  // Load college admin panel data
+  // Load college admin panel data and moderation events
   useEffect(() => {
     let isMounted = true
 
@@ -50,13 +74,21 @@ export function CollegeAdminPanel({
       return
     }
 
-    fetchCollegeAdminPanelData(organizationId)
-      .then((res) => {
+    // Fetch both panels in parallel
+    Promise.all([
+      fetchCollegeAdminPanelData(organizationId),
+      fetchOrganizationModerationEvents(organizationId),
+    ])
+      .then(([panelRes, modRes]) => {
         if (!isMounted) return
-        if (res.error) {
-          setErrorMessage(res.error)
+        if (panelRes.error) {
+          setErrorMessage(panelRes.error)
         } else {
-          setPanelData(res.data)
+          setPanelData(panelRes.data)
+        }
+
+        if (!modRes.error && modRes.events) {
+          setModerationEvents(modRes.events)
         }
       })
       .catch((err) => {
@@ -275,6 +307,111 @@ export function CollegeAdminPanel({
     }
   }
 
+  // Moderation metrics and filtered list
+  const blockedEventsCount = useMemo(() => {
+    return moderationEvents.filter((e) => e.is_blocked).length
+  }, [moderationEvents])
+
+  const filteredModerationEvents = useMemo(() => {
+    const term = moderationSearch.trim().toLowerCase()
+    return moderationEvents.filter((ev) => {
+      // Block filter
+      if (moderationBlockFilter === 'blocked' && !ev.is_blocked) return false
+      if (moderationBlockFilter === 'unblocked' && ev.is_blocked) return false
+
+      // Status filter
+      if (moderationStatusFilter !== 'all' && ev.status !== moderationStatusFilter) return false
+
+      // Group filter
+      if (moderationGroupFilter !== 'all' && ev.hosting_group?.id !== moderationGroupFilter) return false
+
+      // Search term
+      if (!term) return true
+      const matchesTitle = ev.title.toLowerCase().includes(term)
+      const matchesGroup = (ev.hosting_group?.name || '').toLowerCase().includes(term)
+      const matchesLocation = (ev.location || '').toLowerCase().includes(term)
+      const matchesCategory = (ev.category || '').toLowerCase().includes(term)
+      return matchesTitle || matchesGroup || matchesLocation || matchesCategory
+    })
+  }, [moderationEvents, moderationSearch, moderationBlockFilter, moderationStatusFilter, moderationGroupFilter])
+
+  // --------------------------------------------------------------------------
+  // Moderation Modal Handlers (Block & Unblock)
+  // --------------------------------------------------------------------------
+  const handleOpenModerationModal = (event, action) => {
+    setModerationModalError(null)
+    setModerationReason('')
+    setModerationModalData({ event, action })
+  }
+
+  const handleCloseModerationModal = () => {
+    if (isSubmittingModeration) return
+    setModerationModalData(null)
+    setModerationModalError(null)
+    setModerationReason('')
+  }
+
+  const handleConfirmModeration = async () => {
+    if (!moderationModalData || !moderationModalData.event) return
+    const { event, action } = moderationModalData
+    const cleanReason = moderationReason.trim()
+
+    if (cleanReason.length < 3) {
+      setModerationModalError('Please provide a private moderation reason (minimum 3 characters).')
+      return
+    }
+
+    setIsSubmittingModeration(true)
+    setModerationModalError(null)
+
+    const res = await moderateEventBlockStatus({
+      organizationId,
+      eventId: event.id,
+      action,
+      reason: cleanReason,
+    })
+
+    setIsSubmittingModeration(false)
+
+    if (res.error) {
+      setModerationModalError(res.error)
+    } else {
+      const actionLabel = action === 'block' ? 'blocked' : 'unblocked'
+      setNotification({
+        type: 'success',
+        message: `Successfully ${actionLabel} "${event.title}". Private audit record was saved.`,
+      })
+      setModerationModalData(null)
+      setReloadTrigger((r) => r + 1)
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // Audit History Modal Handlers
+  // --------------------------------------------------------------------------
+  const handleOpenAuditHistory = async (event = null) => {
+    setAuditModalData({ event })
+    setIsAuditLoading(true)
+    setAuditEventsHistory([])
+
+    const res = await fetchEventModerationHistory({
+      organizationId,
+      eventId: event?.id || null,
+    })
+
+    setIsAuditLoading(false)
+    if (res.error) {
+      console.error('[CampusPulse] Error loading audit history:', res.error)
+    } else {
+      setAuditEventsHistory(res.history || [])
+    }
+  }
+
+  const handleCloseAuditHistory = () => {
+    setAuditModalData(null)
+    setAuditEventsHistory([])
+  }
+
   // 1. Guard against non-organization administrators
   if (!profile?.isOrgAdmin) {
     return (
@@ -453,7 +590,7 @@ export function CollegeAdminPanel({
       ) : (
         <>
           {/* Key Metric Overview Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">Hosting Groups</span>
@@ -482,19 +619,6 @@ export function CollegeAdminPanel({
 
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">Unassigned Groups</span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                  </svg>
-                </span>
-              </div>
-              <div className="mt-2 text-2xl font-bold text-amber-600">{metrics.unassignedGroups}</div>
-              <p className="mt-1 text-[11px] text-slate-500">Require organizer allocation</p>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-              <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">Campus Events</span>
                 <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-50 text-purple-600">
                   <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -502,13 +626,74 @@ export function CollegeAdminPanel({
                   </svg>
                 </span>
               </div>
-              <div className="mt-2 text-2xl font-bold text-purple-600">{metrics.totalEvents}</div>
-              <p className="mt-1 text-[11px] text-slate-500">Active records in database</p>
+              <div className="mt-2 text-2xl font-bold text-purple-600">{moderationEvents.length || metrics.totalEvents}</div>
+              <p className="mt-1 text-[11px] text-slate-500">Across all hosting groups</p>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">Blocked Events</span>
+                <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${blockedEventsCount > 0 ? 'bg-rose-100 text-rose-600' : 'bg-slate-100 text-slate-500'}`}>
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                  </svg>
+                </span>
+              </div>
+              <div className={`mt-2 text-2xl font-bold ${blockedEventsCount > 0 ? 'text-rose-600' : 'text-slate-700'}`}>{blockedEventsCount}</div>
+              <p className="mt-1 text-[11px] text-slate-500">Moderation blocks active</p>
             </div>
           </div>
 
-          {/* Organization Administrators Section */}
-          <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-4">
+          {/* Navigation Tabs Switcher */}
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3 pt-1">
+            <button
+              type="button"
+              onClick={() => setActiveAdminTab('directory')}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
+                activeAdminTab === 'directory'
+                  ? 'bg-purple-600 text-white shadow-md shadow-purple-600/25 ring-2 ring-purple-600/30'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+              </svg>
+              <span>Clubs & Organizer Directory</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] ${activeAdminTab === 'directory' ? 'bg-purple-800 text-purple-100' : 'bg-slate-100 text-slate-700'}`}>
+                {hostingGroups.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveAdminTab('moderation')}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
+                activeAdminTab === 'moderation'
+                  ? 'bg-purple-600 text-white shadow-md shadow-purple-600/25 ring-2 ring-purple-600/30'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+              </svg>
+              <span>Event Moderation & Safety</span>
+              {blockedEventsCount > 0 ? (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white animate-pulse">
+                  {blockedEventsCount} Blocked
+                </span>
+              ) : (
+                <span className={`px-2 py-0.5 rounded-full text-[10px] ${activeAdminTab === 'moderation' ? 'bg-purple-800 text-purple-100' : 'bg-slate-100 text-slate-700'}`}>
+                  {moderationEvents.length} Events
+                </span>
+              )}
+            </button>
+          </div>
+
+          {/* TAB 1: CLUBS & ORGANIZER DIRECTORY */}
+          {activeAdminTab === 'directory' && (
+            <>
+              {/* Organization Administrators Section */}
+              <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
                 <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -764,6 +949,264 @@ export function CollegeAdminPanel({
           </div>
         </>
       )}
+
+      {/* TAB 2: EVENT MODERATION & SAFETY */}
+      {activeAdminTab === 'moderation' && (
+        <div className="space-y-6">
+          {/* Moderation Controls Header */}
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <span>Campus Event Moderation & Administrative Oversight</span>
+                  {blockedEventsCount > 0 && (
+                    <span className="rounded-full bg-rose-100 text-rose-800 text-[11px] font-bold px-2.5 py-0.5 border border-rose-200">
+                      {blockedEventsCount} Blocked
+                    </span>
+                  )}
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Institutional controls to block and unblock campus events. Every moderation decision requires a private reason and is recorded in the permanent audit trail.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleOpenAuditHistory(null)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-purple-200 bg-purple-50/70 text-purple-900 hover:bg-purple-100 text-xs font-semibold transition-all cursor-pointer shadow-xs shrink-0"
+              >
+                <svg className="h-4 w-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>View Full Moderation Audit Trail</span>
+              </button>
+            </div>
+
+            {/* Filter and Search Bar */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+              {/* Search Input */}
+              <div className="relative">
+                <input
+                  type="text"
+                  value={moderationSearch}
+                  onChange={(e) => setModerationSearch(e.target.value)}
+                  placeholder="Search title, venue, group..."
+                  className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+                />
+                <svg
+                  className="absolute left-3 top-2.5 h-4 w-4 text-slate-400"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </div>
+
+              {/* Block State Filter */}
+              <div>
+                <select
+                  value={moderationBlockFilter}
+                  onChange={(e) => setModerationBlockFilter(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+                >
+                  <option value="all">All Moderation States ({moderationEvents.length})</option>
+                  <option value="blocked">Blocked Only ({blockedEventsCount})</option>
+                  <option value="unblocked">Active / Unblocked ({moderationEvents.length - blockedEventsCount})</option>
+                </select>
+              </div>
+
+              {/* Lifecycle Status Filter */}
+              <div>
+                <select
+                  value={moderationStatusFilter}
+                  onChange={(e) => setModerationStatusFilter(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+                >
+                  <option value="all">All Lifecycle Statuses</option>
+                  <option value="published">Published</option>
+                  <option value="draft">Draft</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+
+              {/* Hosting Group Filter */}
+              <div>
+                <select
+                  value={moderationGroupFilter}
+                  onChange={(e) => setModerationGroupFilter(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+                >
+                  <option value="all">All Hosting Groups ({hostingGroups.length})</option>
+                  {hostingGroups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Moderation Events Grid/List */}
+          <div className="space-y-3">
+            {filteredModerationEvents.length === 0 ? (
+              <div className="rounded-3xl border border-slate-200 bg-white p-12 text-center shadow-xs">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 mb-3">
+                  <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                </div>
+                <h3 className="text-sm font-bold text-slate-900">No Events Found</h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  No campus events match the selected search or moderation filter criteria.
+                </p>
+              </div>
+            ) : (
+              filteredModerationEvents.map((ev) => (
+                <div
+                  key={ev.id}
+                  className={`rounded-3xl border bg-white p-5 sm:p-6 shadow-xs transition-all ${
+                    ev.is_blocked
+                      ? 'border-rose-300 bg-rose-50/25 ring-1 ring-rose-200/50'
+                      : 'border-slate-200/90 hover:border-slate-300'
+                  }`}
+                >
+                  <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+                    {/* Event Info */}
+                    <div className="space-y-2 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-slate-100 text-slate-800 text-[10px] font-bold px-2.5 py-0.5">
+                          {ev.category}
+                        </span>
+                        <span className="text-xs font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-100">
+                          {ev.hosting_group?.name || 'Club'}
+                        </span>
+
+                        {/* Lifecycle Badge */}
+                        {ev.status === 'published' ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 border border-emerald-200">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
+                            Published
+                          </span>
+                        ) : ev.status === 'draft' ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 border border-amber-200">
+                            <span className="h-1.5 w-1.5 rounded-full bg-amber-600"></span>
+                            Draft
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold px-2 py-0.5 border border-slate-300">
+                            Cancelled
+                          </span>
+                        )}
+
+                        {/* Moderation State Badge */}
+                        {ev.is_blocked ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold px-3 py-0.5 border border-rose-300">
+                            <span className="h-2 w-2 rounded-full bg-rose-600 animate-pulse"></span>
+                            Blocked by Administration
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold px-2 py-0.5 border border-emerald-200">
+                            Active / Unblocked
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="text-base font-bold text-slate-900">
+                        {ev.title}
+                      </h3>
+
+                      <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                        {ev.short_description}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 pt-1">
+                        <div className="flex items-center gap-1">
+                          <svg className="h-3.5 w-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                          </svg>
+                          <span>{formatDate(ev.starts_at)}</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <svg className="h-3.5 w-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                          </svg>
+                          <span>{ev.location}</span>
+                        </div>
+                      </div>
+
+                      {/* Latest Moderation Note preview if blocked */}
+                      {ev.is_blocked && ev.latest_moderation && (
+                        <div className="rounded-2xl border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-900 space-y-1 mt-2">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-[11px] text-rose-800 uppercase tracking-wider flex items-center gap-1">
+                              <svg className="h-3.5 w-3.5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                              </svg>
+                              Private Reason for Block:
+                            </span>
+                            <span className="text-[10px] text-rose-600">
+                              {formatDate(ev.latest_moderation.created_at)}
+                            </span>
+                          </div>
+                          <p className="italic text-rose-950 font-medium">"{ev.latest_moderation.reason}"</p>
+                          {ev.latest_moderation.moderator_email && (
+                            <p className="text-[10px] text-rose-700">
+                              Recorded by: {ev.latest_moderation.moderator_email}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="flex flex-row lg:flex-col items-center lg:items-end gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                      {ev.is_blocked ? (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenModerationModal(ev, 'unblock')}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
+                        >
+                          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          </svg>
+                          <span>Unblock Event</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenModerationModal(ev, 'block')}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-bold text-xs shadow-md shadow-rose-600/20 transition-all cursor-pointer"
+                        >
+                          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                          </svg>
+                          <span>Block Event</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleOpenAuditHistory(ev)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-[11px] transition-all cursor-pointer"
+                      >
+                        <svg className="h-3.5 w-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span>Audit History ({ev.moderation_count || 0})</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  )}
 
       {/* ==================================================================== */}
       {/* ASSIGN CLUB ORGANIZER MODAL (Multi-step with explicit confirmation)   */}
@@ -1173,6 +1616,285 @@ export function CollegeAdminPanel({
                 ) : (
                   <span>Confirm Revocation</span>
                 )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* EVENT MODERATION MODAL (Block & Unblock with Private Reason & Audit)   */}
+      {/* ==================================================================== */}
+      {moderationModalData && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-3xl bg-white border border-slate-200 shadow-2xl p-6 sm:p-7 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="flex items-start gap-3">
+              <div
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
+                  moderationModalData.action === 'block'
+                    ? 'bg-rose-50 text-rose-600'
+                    : 'bg-emerald-50 text-emerald-600'
+                }`}
+              >
+                {moderationModalData.action === 'block' ? (
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                  </svg>
+                ) : (
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                )}
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  {moderationModalData.action === 'block' ? 'Block Campus Event' : 'Unblock Campus Event'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {moderationModalData.action === 'block'
+                    ? 'Institutional Moderation Enforcement'
+                    : 'Restore Event Access & Visibility'}
+                </p>
+              </div>
+            </div>
+
+            {/* Error in modal */}
+            {moderationModalError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+                {moderationModalError}
+              </div>
+            )}
+
+            {/* Event Details Card */}
+            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-2 text-xs text-slate-700">
+              <div className="font-bold text-slate-900 text-sm">
+                {moderationModalData.event.title}
+              </div>
+              <div className="text-slate-600 flex items-center justify-between">
+                <span>Hosting Group: <strong>{moderationModalData.event.hosting_group?.name || 'Club'}</strong></span>
+                <span className="capitalize px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 text-[10px] font-bold">
+                  Status: {moderationModalData.event.status}
+                </span>
+              </div>
+            </div>
+
+            {/* Scope and Consequence Explanation */}
+            <div
+              className={`rounded-xl border p-3.5 text-[11px] space-y-1.5 ${
+                moderationModalData.action === 'block'
+                  ? 'bg-rose-50/70 border-rose-200 text-rose-950'
+                  : 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+              }`}
+            >
+              <div className="font-bold">
+                {moderationModalData.action === 'block' ? 'Effect of Moderation Block:' : 'Effect of Lifting Block:'}
+              </div>
+              <ul className="space-y-1 pl-1">
+                {moderationModalData.action === 'block' ? (
+                  <>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-rose-600 font-bold">⚠️</span>
+                      <span><strong>Hides immediately:</strong> Disappears from public event listings and direct public retrieval.</span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-rose-600 font-bold">⚠️</span>
+                      <span><strong>Club organizers:</strong> Can see its blocked status but are strictly prohibited by database rules from editing or unblocking it.</span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-slate-600 font-bold">✓</span>
+                      <span><strong>Status preserved:</strong> The original lifecycle state (<strong>{moderationModalData.event.status}</strong>) remains unchanged in the database.</span>
+                    </li>
+                  </>
+                ) : (
+                  <>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-emerald-700 font-bold">✓</span>
+                      <span>
+                        {moderationModalData.event.status === 'draft' ? (
+                          <><strong>Draft preserved:</strong> This event is a Draft. Unblocking will <em>not</em> publish it. It stays private to its assigned club organizers.</>
+                        ) : (
+                          <><strong>Public visibility:</strong> Restores public visibility under existing public-read rules (<strong>{moderationModalData.event.status}</strong>).</>
+                        )}
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-emerald-700 font-bold">✓</span>
+                      <span><strong>Edit permissions:</strong> Club organizers regain permission to manage the event.</span>
+                    </li>
+                  </>
+                )}
+              </ul>
+            </div>
+
+            {/* Private Reason Textarea */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Private Reason <span className="text-rose-600">*</span>
+              </label>
+              <p className="text-[11px] text-slate-500">
+                Required for administrative audit log. Visible only to college administrators, never to students or public visitors.
+              </p>
+              <textarea
+                rows={3}
+                value={moderationReason}
+                onChange={(e) => setModerationReason(e.target.value)}
+                placeholder={
+                  moderationModalData.action === 'block'
+                    ? 'Specify the policy violation, safety concern, or administrative review finding (minimum 3 characters)...'
+                    : 'Detail the resolution or verification that allows lifting the block (minimum 3 characters)...'
+                }
+                className="w-full rounded-xl border border-slate-300 p-3 text-xs text-slate-900 placeholder-slate-400 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+              />
+              <div className="text-[10px] text-slate-400 text-right">
+                Recorded under administrator: {user?.email}
+              </div>
+            </div>
+
+            {/* Modal Actions */}
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={isSubmittingModeration}
+                onClick={handleCloseModerationModal}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSubmittingModeration || moderationReason.trim().length < 3}
+                onClick={handleConfirmModeration}
+                className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-50 cursor-pointer shadow-md ${
+                  moderationModalData.action === 'block'
+                    ? 'bg-rose-600 hover:bg-rose-700 active:bg-rose-800 shadow-rose-600/20'
+                    : 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 shadow-emerald-600/20'
+                }`}
+              >
+                {isSubmittingModeration ? (
+                  <>
+                    <div className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
+                    <span>Recording Decision...</span>
+                  </>
+                ) : (
+                  <span>
+                    {moderationModalData.action === 'block' ? 'Confirm & Block Event' : 'Confirm & Unblock Event'}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODERATION AUDIT HISTORY MODAL (Private Administrator Trail)          */}
+      {/* ==================================================================== */}
+      {auditModalData && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="w-full max-w-2xl rounded-3xl bg-white border border-slate-200 shadow-2xl p-6 sm:p-7 space-y-4 animate-in fade-in zoom-in-95 duration-150 max-h-[85vh] flex flex-col">
+            {/* Header */}
+            <div className="flex items-start justify-between pb-3 border-b border-slate-100 shrink-0">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-lg font-bold text-slate-900">
+                    Moderation Audit History
+                  </h3>
+                  <span className="rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold px-2.5 py-0.5">
+                    Private Audit Log
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {auditModalData.event
+                    ? `Chronological records for "${auditModalData.event.title}"`
+                    : 'All moderation actions across this organization'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCloseAuditHistory}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Security notice */}
+            <div className="rounded-xl border border-purple-200 bg-purple-50/60 p-3 text-[11px] text-purple-900 flex items-start gap-2 shrink-0">
+              <svg className="h-4 w-4 text-purple-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              <span>
+                <strong>Confidential Administrative Trail:</strong> Contains private reasons, actor identities, and timestamps. RLS database policies deny direct browser queries to ordinary users and club organizers.
+              </span>
+            </div>
+
+            {/* Audit Entries List */}
+            <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+              {isAuditLoading ? (
+                <div className="py-12 text-center text-xs text-slate-500 space-y-2">
+                  <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-purple-600 border-t-transparent"></div>
+                  <div>Loading confidential audit history...</div>
+                </div>
+              ) : auditEventsHistory.length === 0 ? (
+                <div className="py-12 text-center text-xs text-slate-500">
+                  No moderation actions recorded for this selection yet.
+                </div>
+              ) : (
+                auditEventsHistory.map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-2 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
+                            item.action === 'block'
+                              ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                              : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                          }`}
+                        >
+                          {item.action}
+                        </span>
+                        {!auditModalData.event && item.event_title && (
+                          <span className="font-bold text-slate-800">
+                            {item.event_title}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-500 font-mono">
+                        {formatDate(item.created_at)}
+                      </div>
+                    </div>
+
+                    {/* Reason card */}
+                    <div className="rounded-xl bg-white border border-slate-200 p-3 text-slate-800">
+                      <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                        Private Reason:
+                      </div>
+                      <p className="italic leading-relaxed">
+                        "{item.reason}"
+                      </p>
+                    </div>
+
+                    <div className="text-[11px] text-slate-500 flex items-center justify-between pt-1">
+                      <span>Moderator: <strong className="text-slate-700">{item.moderator_email || 'Administrator'}</strong></span>
+                      <span className="font-mono text-[10px] text-slate-400">ID: {item.id.slice(0, 8)}...</span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="pt-3 border-t border-slate-100 flex justify-end shrink-0">
+              <button
+                type="button"
+                onClick={handleCloseAuditHistory}
+                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
+              >
+                Close
               </button>
             </div>
           </div>

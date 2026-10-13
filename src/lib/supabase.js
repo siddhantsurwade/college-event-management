@@ -681,4 +681,87 @@ export async function revokeGroupOrganizer({ organizationId, assignmentId }) {
   }
 }
 
+/**
+ * Fetches all events in the organization for moderation purposes (including blocked, drafts, etc.).
+ * Strictly accessible only to organization administrators.
+ */
+export async function fetchOrganizationModerationEvents(organizationId) {
+  if (!organizationId) {
+    return { events: [], error: 'Organization ID is required.' }
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('get_organization_events_for_moderation', {
+      target_org_id: organizationId,
+    })
+
+    if (error) {
+      return { events: [], error: error.message }
+    }
+
+    return { events: data || [], error: null }
+  } catch (err) {
+    return { events: [], error: err.message || 'Failed to fetch events for moderation.' }
+  }
+}
+
+/**
+ * Blocks or unblocks an event with private moderation reason and audit trail.
+ * Enforces organization admin authorization, validates action ('block' or 'unblock'),
+ * and atomically updates the event and records an audit row in moderation_actions.
+ */
+export async function moderateEventBlockStatus({ organizationId, eventId, action, reason }) {
+  if (!organizationId || !eventId || !action) {
+    return { data: null, error: 'Organization ID, Event ID, and action are required.' }
+  }
+
+  const cleanReason = (reason || '').trim()
+  if (cleanReason.length < 3) {
+    return { data: null, error: 'A private moderation reason is required (minimum 3 characters).' }
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('moderate_event_block_status', {
+      target_org_id: organizationId,
+      target_event_id: eventId,
+      moderation_action: action,
+      private_reason: cleanReason,
+    })
+
+    if (error) {
+      return { data: null, error: error.message }
+    }
+
+    return { data, error: null }
+  } catch (err) {
+    return { data: null, error: err.message || 'Failed to execute moderation action.' }
+  }
+}
+
+/**
+ * Fetches the private moderation audit history for an event or the whole organization.
+ * Strictly accessible only to organization administrators.
+ */
+export async function fetchEventModerationHistory({ organizationId, eventId = null }) {
+  if (!organizationId) {
+    return { history: [], error: 'Organization ID is required.' }
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('get_organization_event_moderation_history', {
+      target_org_id: organizationId,
+      target_event_id: eventId,
+    })
+
+    if (error) {
+      return { history: [], error: error.message }
+    }
+
+    return { history: data || [], error: null }
+  } catch (err) {
+    return { history: [], error: err.message || 'Failed to fetch moderation history.' }
+  }
+}
+
+
 
