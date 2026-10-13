@@ -8,13 +8,24 @@ export function EventCard({ event, onSelect }) {
     >
       {/* Category Tag & Registration Status */}
       <div className="flex items-center justify-between gap-2 mb-3">
-        <span
-          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold border ${event.badgeColor}`}
-        >
-          {event.category}
-        </span>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold border ${event.badgeColor}`}
+          >
+            {event.category}
+          </span>
+          {event.status === 'cancelled' && (
+            <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider bg-rose-100 text-rose-800 border border-rose-300">
+              Cancelled
+            </span>
+          )}
+        </div>
 
-        {event.registrationUrl ? (
+        {event.status === 'cancelled' ? (
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">
+            Registration Closed
+          </span>
+        ) : event.registrationUrl ? (
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200/70">
             <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
@@ -27,6 +38,16 @@ export function EventCard({ event, onSelect }) {
           </span>
         )}
       </div>
+
+      {/* Prominent Cancellation Notice Banner on Card */}
+      {event.status === 'cancelled' && (
+        <div className="mb-2.5 rounded-xl bg-rose-50 border border-rose-200 p-2 text-[11px] text-rose-800 font-semibold flex items-center gap-1.5">
+          <svg className="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+          <span>Notice: This event is marked as cancelled.</span>
+        </div>
+      )}
 
       {/* Title */}
       <h3 className="text-lg font-bold text-slate-900 group-hover:text-indigo-600 transition-colors line-clamp-2 mb-2 leading-snug">

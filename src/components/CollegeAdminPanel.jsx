@@ -6,6 +6,7 @@ import {
   revokeGroupOrganizer,
   fetchOrganizationModerationEvents,
   moderateEventBlockStatus,
+  moderateEventCancellation,
   fetchEventModerationHistory,
 } from '../lib/supabase'
 
@@ -364,19 +365,28 @@ export function CollegeAdminPanel({
     setIsSubmittingModeration(true)
     setModerationModalError(null)
 
-    const res = await moderateEventBlockStatus({
-      organizationId,
-      eventId: event.id,
-      action,
-      reason: cleanReason,
-    })
+    let res
+    if (action === 'cancel') {
+      res = await moderateEventCancellation({
+        organizationId,
+        eventId: event.id,
+        privateReason: cleanReason,
+      })
+    } else {
+      res = await moderateEventBlockStatus({
+        organizationId,
+        eventId: event.id,
+        action,
+        reason: cleanReason,
+      })
+    }
 
     setIsSubmittingModeration(false)
 
     if (res.error) {
       setModerationModalError(res.error)
     } else {
-      const actionLabel = action === 'block' ? 'blocked' : 'unblocked'
+      const actionLabel = action === 'cancel' ? 'cancelled' : action === 'block' ? 'blocked' : 'unblocked'
       setNotification({
         type: 'success',
         message: `Successfully ${actionLabel} "${event.title}". Private audit record was saved.`,
@@ -1187,6 +1197,24 @@ export function CollegeAdminPanel({
                         </button>
                       )}
 
+                      {/* Cancel Event Button */}
+                      {ev.status !== 'cancelled' ? (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenModerationModal(ev, 'cancel')}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 text-amber-900 font-bold text-xs shadow-xs transition-all cursor-pointer"
+                        >
+                          <svg className="h-3.5 w-3.5 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                          <span>Cancel Event</span>
+                        </button>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 py-1">
+                          ✓ Cancelled
+                        </span>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => handleOpenAuditHistory(ev)}
@@ -1623,7 +1651,7 @@ export function CollegeAdminPanel({
       )}
 
       {/* ==================================================================== */}
-      {/* EVENT MODERATION MODAL (Block & Unblock with Private Reason & Audit)   */}
+      {/* EVENT MODERATION MODAL (Block, Unblock & Cancel with Private Reason)  */}
       {/* ==================================================================== */}
       {moderationModalData && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
@@ -1634,12 +1662,18 @@ export function CollegeAdminPanel({
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
                   moderationModalData.action === 'block'
                     ? 'bg-rose-50 text-rose-600'
+                    : moderationModalData.action === 'cancel'
+                    ? 'bg-amber-50 text-amber-600'
                     : 'bg-emerald-50 text-emerald-600'
                 }`}
               >
                 {moderationModalData.action === 'block' ? (
                   <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                  </svg>
+                ) : moderationModalData.action === 'cancel' ? (
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
                   </svg>
                 ) : (
                   <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1649,11 +1683,17 @@ export function CollegeAdminPanel({
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  {moderationModalData.action === 'block' ? 'Block Campus Event' : 'Unblock Campus Event'}
+                  {moderationModalData.action === 'block'
+                    ? 'Block Campus Event'
+                    : moderationModalData.action === 'cancel'
+                    ? 'Cancel Campus Event'
+                    : 'Unblock Campus Event'}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   {moderationModalData.action === 'block'
                     ? 'Institutional Moderation Enforcement'
+                    : moderationModalData.action === 'cancel'
+                    ? 'Institutional Cancellation & Audit Logging'
                     : 'Restore Event Access & Visibility'}
                 </p>
               </div>
@@ -1684,11 +1724,17 @@ export function CollegeAdminPanel({
               className={`rounded-xl border p-3.5 text-[11px] space-y-1.5 ${
                 moderationModalData.action === 'block'
                   ? 'bg-rose-50/70 border-rose-200 text-rose-950'
+                  : moderationModalData.action === 'cancel'
+                  ? 'bg-amber-50/70 border-amber-200 text-amber-950'
                   : 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
               }`}
             >
               <div className="font-bold">
-                {moderationModalData.action === 'block' ? 'Effect of Moderation Block:' : 'Effect of Lifting Block:'}
+                {moderationModalData.action === 'block'
+                  ? 'Effect of Moderation Block:'
+                  : moderationModalData.action === 'cancel'
+                  ? 'Effect of Administrative Cancellation:'
+                  : 'Effect of Lifting Block:'}
               </div>
               <ul className="space-y-1 pl-1">
                 {moderationModalData.action === 'block' ? (
@@ -1706,6 +1752,31 @@ export function CollegeAdminPanel({
                       <span><strong>Status preserved:</strong> The original lifecycle state (<strong>{moderationModalData.event.status}</strong>) remains unchanged in the database.</span>
                     </li>
                   </>
+                ) : moderationModalData.action === 'cancel' ? (
+                  <>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-amber-600 font-bold">⚠️</span>
+                      <span><strong>Sets status to Cancelled:</strong> Event status becomes <strong>Cancelled</strong>. Event content, schedule, and hosting group details are preserved intact.</span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-amber-600 font-bold">⚠️</span>
+                      <span>
+                        <strong>Public visibility:</strong> {moderationModalData.event.is_blocked ? (
+                          <>Because this event is currently blocked, it remains hidden from public visitors. If unblocked in the future, it will display as cancelled with registration actions disabled.</>
+                        ) : (
+                          <>Remains publicly readable with a prominent cancellation banner. Public registration actions are disabled.</>
+                        )}
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-slate-600 font-bold">✓</span>
+                      <span><strong>Block state preserved:</strong> Current moderation block status (<strong>{moderationModalData.event.is_blocked ? 'Blocked' : 'Unblocked'}</strong>) remains unchanged.</span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <span className="text-rose-600 font-bold">🔒</span>
+                      <span><strong>Club organizers:</strong> Strictly prohibited by database triggers from reversing this cancellation through edit, publish, or unpublish requests.</span>
+                    </li>
+                  </>
                 ) : (
                   <>
                     <li className="flex items-start gap-1.5">
@@ -1713,6 +1784,8 @@ export function CollegeAdminPanel({
                       <span>
                         {moderationModalData.event.status === 'draft' ? (
                           <><strong>Draft preserved:</strong> This event is a Draft. Unblocking will <em>not</em> publish it. It stays private to its assigned club organizers.</>
+                        ) : moderationModalData.event.status === 'cancelled' ? (
+                          <><strong>Cancelled state preserved:</strong> This event is Cancelled. Unblocking restores public visibility as a cancelled event with disabled registrations.</>
                         ) : (
                           <><strong>Public visibility:</strong> Restores public visibility under existing public-read rules (<strong>{moderationModalData.event.status}</strong>).</>
                         )}
@@ -1742,6 +1815,8 @@ export function CollegeAdminPanel({
                 placeholder={
                   moderationModalData.action === 'block'
                     ? 'Specify the policy violation, safety concern, or administrative review finding (minimum 3 characters)...'
+                    : moderationModalData.action === 'cancel'
+                    ? 'Specify the administrative rationale for cancelling this event (minimum 3 characters)...'
                     : 'Detail the resolution or verification that allows lifting the block (minimum 3 characters)...'
                 }
                 className="w-full rounded-xl border border-slate-300 p-3 text-xs text-slate-900 placeholder-slate-400 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
@@ -1768,6 +1843,8 @@ export function CollegeAdminPanel({
                 className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-50 cursor-pointer shadow-md ${
                   moderationModalData.action === 'block'
                     ? 'bg-rose-600 hover:bg-rose-700 active:bg-rose-800 shadow-rose-600/20'
+                    : moderationModalData.action === 'cancel'
+                    ? 'bg-amber-600 hover:bg-amber-700 active:bg-amber-800 shadow-amber-600/20'
                     : 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 shadow-emerald-600/20'
                 }`}
               >
@@ -1778,7 +1855,11 @@ export function CollegeAdminPanel({
                   </>
                 ) : (
                   <span>
-                    {moderationModalData.action === 'block' ? 'Confirm & Block Event' : 'Confirm & Unblock Event'}
+                    {moderationModalData.action === 'block'
+                      ? 'Confirm & Block Event'
+                      : moderationModalData.action === 'cancel'
+                      ? 'Confirm & Cancel Event'
+                      : 'Confirm & Unblock Event'}
                   </span>
                 )}
               </button>
@@ -1819,14 +1900,12 @@ export function CollegeAdminPanel({
               </button>
             </div>
 
-            {/* Security notice */}
-            <div className="rounded-xl border border-purple-200 bg-purple-50/60 p-3 text-[11px] text-purple-900 flex items-start gap-2 shrink-0">
-              <svg className="h-4 w-4 text-purple-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            {/* Security notice - Simplified as requested */}
+            <div className="rounded-xl border border-purple-200 bg-purple-50/60 p-3 text-[11px] text-purple-900 flex items-center gap-2 shrink-0">
+              <svg className="h-4 w-4 text-purple-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
               </svg>
-              <span>
-                <strong>Confidential Administrative Trail:</strong> Contains private reasons, actor identities, and timestamps. RLS database policies deny direct browser queries to ordinary users and club organizers.
-              </span>
+              <span>Only college administrators can view this history.</span>
             </div>
 
             {/* Audit Entries List */}
@@ -1852,6 +1931,8 @@ export function CollegeAdminPanel({
                           className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
                             item.action === 'block'
                               ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                              : item.action === 'cancel'
+                              ? 'bg-amber-100 text-amber-900 border border-amber-300'
                               : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                           }`}
                         >

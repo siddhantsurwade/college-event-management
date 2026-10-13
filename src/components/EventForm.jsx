@@ -17,6 +17,7 @@ export function EventForm({
 }) {
   const isEditing = Boolean(event && event.uuid)
   const isBlocked = Boolean(event && event.isBlocked)
+  const isCancelled = Boolean(isEditing && event?.status === 'cancelled')
 
   // Initialize form state
   const [formData, setFormData] = useState({
@@ -196,6 +197,8 @@ export function EventForm({
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             {isBlocked
               ? 'View Blocked Event (Read Only)'
+              : isCancelled
+              ? 'View Cancelled Event (Read Only)'
               : isEditing
               ? 'Edit Event'
               : 'Create New Campus Event'}
@@ -203,6 +206,8 @@ export function EventForm({
           <p className="mt-1 text-xs text-slate-500">
             {isBlocked
               ? 'This event is read-only because of an active administrative block'
+              : isCancelled
+              ? 'This event is read-only because it has been officially cancelled'
               : 'Manage details, scheduling, and publication for your student organization'}
           </p>
         </div>
@@ -247,6 +252,25 @@ export function EventForm({
               <h3 className="text-sm font-bold text-rose-900">Administrative Moderation Block Active</h3>
               <p className="mt-1 text-xs text-rose-800 leading-relaxed">
                 This event has been placed under a moderation block by Campus Administration. As a club administrator, you cannot modify, publish, or permanently delete this record. Please contact the Student Welfare Board or Dean of Academics for policy review.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cancelled Event Warning Alert */}
+      {isCancelled && !isBlocked && (
+        <div className="mt-6 rounded-2xl bg-amber-50 border-2 border-amber-200 p-5 text-amber-900 shadow-xs">
+          <div className="flex items-start gap-3">
+            <div className="rounded-xl bg-amber-100 p-2 text-amber-600 shrink-0">
+              <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-amber-900">Event is Marked as Cancelled</h3>
+              <p className="mt-1 text-xs text-amber-800 leading-relaxed">
+                This event has been officially cancelled. Cancelled events cannot be edited, published, or returned to draft.
               </p>
             </div>
           </div>
@@ -626,10 +650,10 @@ export function EventForm({
             disabled={isSubmitting}
             className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none transition-colors cursor-pointer"
           >
-            {isBlocked ? 'Return to Dashboard' : 'Cancel & Discard'}
+            {isBlocked || isCancelled ? 'Return to Dashboard' : 'Cancel & Discard'}
           </button>
 
-          {!isBlocked && (
+          {!isBlocked && !isCancelled && (
             <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
               <button
                 type="button"

@@ -739,6 +739,39 @@ export async function moderateEventBlockStatus({ organizationId, eventId, action
 }
 
 /**
+ * Cancels an event on behalf of an organization administrator.
+ * Enforces organization admin authorization, requires a mandatory private reason,
+ * updates status = 'cancelled' while preserving event content and block state,
+ * and atomically records an audit entry in moderation_actions.
+ */
+export async function moderateEventCancellation({ organizationId, eventId, privateReason }) {
+  if (!organizationId || !eventId) {
+    return { data: null, error: 'Organization ID and Event ID are required.' }
+  }
+
+  const cleanReason = (privateReason || '').trim()
+  if (cleanReason.length < 3) {
+    return { data: null, error: 'A private cancellation reason is required (minimum 3 characters).' }
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('moderate_event_cancellation', {
+      target_org_id: organizationId,
+      target_event_id: eventId,
+      private_reason: cleanReason,
+    })
+
+    if (error) {
+      return { data: null, error: error.message }
+    }
+
+    return { data, error: null }
+  } catch (err) {
+    return { data: null, error: err.message || 'Failed to cancel event.' }
+  }
+}
+
+/**
  * Fetches the private moderation audit history for an event or the whole organization.
  * Strictly accessible only to organization administrators.
  */

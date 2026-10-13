@@ -76,6 +76,11 @@ export function EventDetail({ event, onBack }) {
               <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold border ${event.badgeColor}`}>
                 {event.category}
               </span>
+              {event.status === 'cancelled' && (
+                <span className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold uppercase tracking-wider bg-rose-100 text-rose-800 border border-rose-300">
+                  Event Cancelled
+                </span>
+              )}
             </div>
 
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 leading-tight">
@@ -87,6 +92,25 @@ export function EventDetail({ event, onBack }) {
               <span className="text-slate-300">•</span>
               <span className="text-xs text-slate-500">{event.organizerSubtitle}</span>
             </div>
+
+            {/* Prominent Cancellation Notice Banner */}
+            {event.status === 'cancelled' && (
+              <div className="mt-3 rounded-2xl bg-rose-50 border-2 border-rose-200 p-4 sm:p-5 text-rose-900 shadow-xs">
+                <div className="flex items-start gap-3">
+                  <div className="rounded-xl bg-rose-100 p-2 text-rose-600 shrink-0">
+                    <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-rose-900">Official Cancellation Notice</h3>
+                    <p className="mt-1 text-xs text-rose-800 leading-relaxed">
+                      This event has been officially cancelled. All scheduled activities, sessions, and participant registrations are discontinued.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Quick Info Grid */}
@@ -253,12 +277,30 @@ export function EventDetail({ event, onBack }) {
                 Event Registration
               </h2>
               <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
-                {event.registrationUrl ? 'External Link' : 'Not Active'}
+                {event.status === 'cancelled'
+                  ? 'Closed'
+                  : event.registrationUrl
+                  ? 'External Link'
+                  : 'Not Active'}
               </span>
             </div>
 
             {/* Registration State Handler */}
-            {event.registrationUrl ? (
+            {event.status === 'cancelled' ? (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-5 space-y-2.5 text-center">
+                <div className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-rose-100 text-rose-600 mb-0.5">
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </div>
+                <h3 className="text-sm font-bold text-rose-900">
+                  Registration Closed
+                </h3>
+                <p className="text-xs text-rose-800 leading-relaxed">
+                  This event has been officially cancelled. Registrations, sign-ups, and ticketing are no longer available.
+                </p>
+              </div>
+            ) : event.registrationUrl ? (
               <div className="space-y-4">
                 <p className="text-xs text-slate-600 leading-relaxed">
                   Registration for this event is conducted through an external form or organizer portal.
@@ -306,7 +348,11 @@ export function EventDetail({ event, onBack }) {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-slate-400">Campus Status:</span>
-                <span className="font-semibold text-emerald-600">Scheduled on Campus</span>
+                {event.status === 'cancelled' ? (
+                  <span className="font-semibold text-rose-600">Event Cancelled</span>
+                ) : (
+                  <span className="font-semibold text-emerald-600">Scheduled on Campus</span>
+                )}
               </div>
             </div>
           </div>

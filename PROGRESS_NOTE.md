@@ -362,3 +362,89 @@ Tested with real Supabase Auth sessions:
 - **Total:** **33/33 passed**, 0 failed. Full test suite: **71/71 passed** across all active milestone tests.
 - **Code Quality:** Oxlint 0 warnings / 0 errors; Vite production build passes.
 
+---
+
+## 9. Milestone 4 (Part 4): Organization-Administrator Event Cancellation
+
+**Date:** October 13, 2026  
+**Status:** Implemented, verified against live Supabase database, and verified across all milestone test suites.
+
+### A. Requirements & Design Decisions
+1. **Administrator Event Cancellation Scope:**
+   - Organization administrators can cancel events belonging to their own organization directly from the College Admin moderation view.
+   - Requires a private rationale (minimum 3 characters) and clear confirmation dialog.
+   - Sets event status to `'cancelled'` while strictly preserving all existing event content and maintaining the current `is_blocked` state.
+2. **Visibility & Registration Rules:**
+   - **Unblocked Cancelled Event:** Remains publicly readable in the events catalog and direct links, displaying prominent cancellation notices. Direct registration is disabled and clearly labeled closed.
+   - **Blocked Cancelled Event:** Remains strictly hidden from public listings and direct public retrieval. If later unblocked by an administrator, the event remains in `'cancelled'` status (unblocking never republishes a cancelled event).
+3. **Smallest Compatible Database Enforcement:**
+   - Rather than unconditionally freezing all cancelled events in the database (which would break ordinary club organizer cancellation workflows), the update trigger specifically inspects whether the cancellation was enacted by administration:
+     ```sql
+     EXISTS (
+       SELECT 1 FROM public.moderation_actions ma
+       WHERE ma.target_event_id = OLD.id
+         AND ma.action = 'cancel'
+     )
+     ```
+   - If an event was cancelled by administration:
+     - Organizers attempting to revert `status` away from `'cancelled'` (e.g. back to `'draft'` or `'published'`) are rejected with `42501` (*"This event was cancelled by administration and cannot be republished or restored to draft by organizers."*).
+     - Organizers attempting to edit event details (title, dates, venue, etc.) are rejected with `42501` (*"Events cancelled by administration cannot be edited by organizers."*).
+     - Normal organizer cancellations (without admin moderation action) remain unhindered.
+4. **Atomic Cancellation & Confidential Audit Record:**
+   - Executed via database function `public.moderate_event_cancellation`:
+     - Validates caller authentication and organization administrator role (`42501`).
+     - Validates non-empty private reason >= 3 characters (`22023`).
+     - Acquires row lock (`FOR UPDATE`) on the target event.
+     - Rejects duplicate/repeated cancellations (`status = 'cancelled'`) with `22023` (*"Event is already cancelled"*), preventing duplicate audit entries or false success.
+     - Sets transaction-local flag `campus.moderation_in_progress = 'on'`.
+     - Updates `events.status = 'cancelled'` (preserving `is_blocked` and all other fields).
+     - Inserts audit row into `public.moderation_actions` with `action = 'cancel'`, signed-in actor (`auth.uid()`), event identifier, organization, timestamp, and private reason.
+     - Atomicity: If audit row insertion fails or is rolled back, the event status update is rolled back with it.
+5. **Privacy Guarantees:**
+   - Private cancellation rationale is stored exclusively in `public.moderation_actions`, which is protected by RLS and accessible only to organization administrators via `get_organization_event_moderation_history`.
+   - Neither public catalog queries nor club-organizer dashboard views receive the private cancellation reason.
+   - Audit-history banner in the moderation panel is simplified to: *"Only college administrators can view this history."* (internal database implementation explanations removed).
+
+### B. Database Security Migration (`supabase/07_event_moderation_cancel.sql`)
+1. **Trigger Function `guard_event_update` Enhancement:**
+   - Detects attempts by non-moderators to alter or edit administratively cancelled events.
+   - Distinguishes administrative cancellations from self-cancellations by checking `public.moderation_actions`.
+2. **Atomic Moderation RPC `moderate_event_cancellation`:**
+   - Parameters: `target_org_id uuid`, `target_event_id uuid`, `private_reason text`.
+   - Security: `SECURITY DEFINER`, strictly verified with `public.is_organization_admin(target_org_id)`.
+   - Returns structured JSONB containing updated status, previous status, block status, event title, moderator ID, and audit action.
+
+### C. Frontend Implementation
+1. **Supabase Client Helper (`src/lib/supabase.js`):**
+   - Added `moderateEventCancellation({ organizationId, eventId, privateReason })` invoking the RPC.
+2. **College Admin Panel (`src/components/CollegeAdminPanel.jsx`):**
+   - Added "Cancel Event" button in the moderation card actions (disables with "✓ Cancelled" if already cancelled).
+   - Modal support for `action === 'cancel'`: clear impact explanation, mandatory private reason textarea, amber action styling.
+   - Updated Audit History dialog: simplified banner to *"Only college administrators can view this history."* Added amber styling for `'cancel'` action audit badges.
+3. **Public Event Card & Detail Views (`src/components/EventCard.jsx`, `src/components/EventDetail.jsx`):**
+   - Cancelled events display prominent cancellation banner and `Registration Closed` badge.
+   - Detail view displays official cancellation notice box and disables registration action with clear notice.
+4. **Organizer Event Form (`src/components/EventForm.jsx`):**
+   - When viewing an event cancelled by administration, shows read-only mode banner, disables inputs, and hides save/publish controls, offering a "Return to Dashboard" button.
+
+### D. Automated Verification Suite (`verify-milestone4-event-cancellation.js`)
+- Published event cancelled by administrator: status set to `cancelled`, `is_blocked` preserved (`false`): **PASSED**
+- Unblocked cancelled event remains publicly readable in catalog with prominent cancellation notice: **PASSED**
+- Registration action disabled/closed for cancelled event: **PASSED**
+- Blocked event cancelled by administrator: status set to `cancelled`, `is_blocked` preserved (`true`): **PASSED**
+- Blocked cancelled event remains strictly hidden from public: **PASSED**
+- Unblocking a blocked cancelled event restores visibility as cancelled (`status = 'cancelled'`, `is_blocked = false`): **PASSED**
+- Repeated or stale cancellation rejected honestly without duplicate audit row: **PASSED**
+- Missing or short (<3 chars) private reason rejected with `22023`: **PASSED**
+- Organizer reversal denial: Organizer cannot edit cancelled event (rejected by trigger): **PASSED**
+- Organizer reversal denial: Organizer cannot change status back to `published` or `draft` (rejected by trigger): **PASSED**
+- Ordinary club-cancelled event without admin action does not trigger admin lock: **PASSED**
+- Unauthorized callers (anonymous, student, club organizer, cross-organization) denied cancellation RPC (`42501`): **PASSED**
+- Audit entry contains actual signed-in actor, event ID, organization, timestamp, `'cancel'` action, and private reason: **PASSED**
+- Audit history table privacy: Anonymous and student queries return 0 rows: **PASSED**
+- Transaction rollback: Simulated failure rolls back both event status and audit record: **PASSED**
+- Permanent admin account (`the.radiant.duke.358@gmail.com`) invariance preserved: **PASSED**
+- **Test Suite Results:** **34/34 passed** in cancellation suite; **105/105 passed** across full composite suite (`test:milestone4`).
+- **Code Quality:** Oxlint 0 warnings / 0 errors; Vite production bundle built cleanly.
+
+
