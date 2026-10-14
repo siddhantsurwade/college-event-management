@@ -3,7 +3,11 @@
 @theme {
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-heading: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --color-accent-yellow: #FFE600;
+  --color-cobalt: #3155FF;
+  --color-coral: #FF6B4A;
+  --color-lilac: #C8B5FF;
+  --color-cream: #FFF8EF;
+  --color-dark: #151515;
 }
 
 :root {

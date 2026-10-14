@@ -217,7 +217,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAFA] text-neutral-900 antialiased">
+    <div className="min-h-screen flex flex-col bg-[#FFF8EF] text-[#151515] antialiased">
       {/* Top Navigation Bar */}
       <Header
         user={authUser}
@@ -308,23 +308,23 @@ export default function App() {
             onCancel={navigateToDashboard}
           />
         ) : publicErrorMessage ? (
-          <div className="rounded-2xl border border-neutral-300 bg-white p-8 sm:p-12 text-center shadow-xs max-w-lg mx-auto my-12">
+          <div className="rounded-2xl border border-[#151515]/15 bg-white p-8 sm:p-12 text-center shadow-xs max-w-lg mx-auto my-12">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-rose-50 text-rose-600 border border-rose-200">
               <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
             </div>
-            <h2 className="text-xl font-black text-neutral-950 uppercase tracking-tight">Database Connection Error</h2>
-            <p className="mt-2 text-xs sm:text-sm text-neutral-600">
+            <h2 className="text-xl font-black text-[#151515] uppercase tracking-tight">Database Connection Error</h2>
+            <p className="mt-2 text-xs sm:text-sm text-[#151515]/70">
               Could not load events from the campus database.
             </p>
-            <div className="mt-4 rounded-lg bg-neutral-50 border border-neutral-200 p-3 text-xs font-mono text-neutral-800 text-left overflow-x-auto">
+            <div className="mt-4 rounded-lg bg-[#FFF8EF] border border-[#151515]/10 p-3 text-xs font-mono text-[#151515] text-left overflow-x-auto">
               {publicErrorMessage}
             </div>
             <div className="mt-6 flex justify-center">
               <button
                 onClick={handleRetryPublic}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#FFE600] hover:bg-[#F2DC00] px-5 py-2.5 text-xs font-black text-black border border-black/20 shadow-xs transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#3155FF] hover:bg-[#2044E8] px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-all cursor-pointer"
               >
                 <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -335,12 +335,12 @@ export default function App() {
           </div>
         ) : isLoadingPublicEvents ? (
           <div className="space-y-6 pb-12 animate-pulse">
-            <div className="h-32 rounded-2xl bg-neutral-200"></div>
-            <div className="h-10 w-64 rounded-lg bg-neutral-200"></div>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="h-80 rounded-2xl bg-neutral-200"></div>
-              <div className="h-80 rounded-2xl bg-neutral-200"></div>
-              <div className="h-80 rounded-2xl bg-neutral-200"></div>
+            <div className="h-44 rounded-2xl bg-[#F0E5D8]"></div>
+            <div className="h-10 w-64 rounded-lg bg-[#F0E5D8]"></div>
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="h-80 rounded-2xl bg-[#F0E5D8]"></div>
+              <div className="h-80 rounded-2xl bg-[#F0E5D8]"></div>
+              <div className="h-80 rounded-2xl bg-[#F0E5D8]"></div>
             </div>
           </div>
         ) : route === 'event' ? (
