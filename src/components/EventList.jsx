@@ -32,36 +32,39 @@ export function EventList({ events = [], onSelectEvent }) {
   }
 
   return (
-    <div className="space-y-8 pb-12">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden rounded-3xl bg-linear-to-br from-indigo-900 via-indigo-800 to-slate-900 px-6 py-10 sm:px-10 sm:py-14 text-white shadow-lg">
-        {/* Decorative background ambient shapes */}
-        <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none"></div>
-        <div className="absolute -left-16 -bottom-16 h-64 w-64 rounded-full bg-violet-500/20 blur-3xl pointer-events-none"></div>
-
-        <div className="relative z-10 max-w-3xl space-y-4">
-          {/* Single clear notice that these are fictional demo events */}
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1 text-xs font-medium backdrop-blur-sm border border-white/20 text-indigo-200">
-            <span className="h-2 w-2 rounded-full bg-amber-400"></span>
-            Demonstration Notice: Fictional campus events catalog
+    <div className="space-y-6 pb-12">
+      {/* Compact Introduction (Inspired by editorial reference) */}
+      <section className="rounded-xl sm:rounded-2xl border border-neutral-200/90 bg-white p-5 sm:p-7 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3.5 mb-3.5 border-b border-neutral-100">
+          <div className="inline-flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-black uppercase tracking-wider bg-[#FFE600] text-black border border-black/15 shadow-2xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-black animate-pulse"></span>
+              Live Campus Feed
+            </span>
           </div>
 
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl text-white">
-            Upcoming Campus Events & Activities
-          </h1>
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-neutral-500 bg-neutral-100 px-2.5 py-1 rounded-md border border-neutral-200/60">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+            Demonstration Notice: Fictional campus events catalog
+          </div>
+        </div>
 
-          <p className="text-sm sm:text-base text-indigo-100/90 leading-relaxed max-w-2xl">
-            Discover workshops, sports championships, and volunteering drives happening across the campus.
+        <div className="space-y-2">
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-neutral-950 uppercase leading-none">
+            WHAT’S HAPPENING ON CAMPUS?
+          </h1>
+          <p className="text-xs sm:text-sm text-neutral-600 max-w-2xl leading-relaxed">
+            Discover upcoming workshops, sports championships, technical competitions, and volunteering drives happening across the campus.
           </p>
         </div>
       </section>
 
-      {/* Controls & Filter Bar */}
-      <section className="space-y-4">
+      {/* Search and Filters */}
+      <section className="space-y-3.5">
         {/* Search Input */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-neutral-400">
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   strokeLinecap="round"
@@ -76,12 +79,12 @@ export function EventList({ events = [], onSelectEvent }) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by event title, organizer, or venue..."
-              className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-xs"
+              className="w-full rounded-lg sm:rounded-xl border border-neutral-300 bg-white pl-10 pr-9 py-2.5 text-xs sm:text-sm text-neutral-900 placeholder-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900 transition-all shadow-xs"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="absolute inset-y-0 right-0 flex items-center pr-3 text-neutral-400 hover:text-neutral-700 cursor-pointer"
                 aria-label="Clear search"
               >
                 <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -100,10 +103,10 @@ export function EventList({ events = [], onSelectEvent }) {
               <button
                 key={category}
                 onClick={() => setSelectedCategory(category)}
-                className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/30'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                    ? 'bg-[#FFE600] text-black border border-black/20 shadow-xs'
+                    : 'bg-white text-neutral-700 border border-neutral-200/90 hover:border-neutral-400 hover:text-black'
                 }`}
               >
                 {category}
@@ -113,11 +116,11 @@ export function EventList({ events = [], onSelectEvent }) {
         </div>
       </section>
 
-      {/* Listing Header & Count */}
-      <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 text-xs text-slate-500">
+      {/* Listing Status Bar & Count */}
+      <div className="flex items-center justify-between border-b border-neutral-200 pb-2.5 text-xs text-neutral-500">
         <div>
           Showing{' '}
-          <strong className="text-slate-800 font-semibold">
+          <strong className="text-neutral-950 font-bold">
             {filteredEvents.length}
           </strong>{' '}
           {filteredEvents.length === 1 ? 'event' : 'events'}
@@ -128,7 +131,7 @@ export function EventList({ events = [], onSelectEvent }) {
         {(selectedCategory !== 'All' || searchQuery) && (
           <button
             onClick={handleResetFilters}
-            className="font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+            className="font-black text-neutral-900 hover:underline cursor-pointer"
           >
             Clear all filters
           </button>
@@ -138,7 +141,7 @@ export function EventList({ events = [], onSelectEvent }) {
       {/* Events Grid or Empty State */}
       {filteredEvents.length > 0 ? (
         <section aria-label="Upcoming events grid">
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {filteredEvents.map((event) => (
               <EventCard
                 key={event.id}

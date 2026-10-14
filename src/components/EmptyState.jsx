@@ -2,13 +2,13 @@ import React from 'react'
 
 export function EmptyState({ onReset, isCatalogEmpty = false }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-slate-200 bg-white/70 px-6 py-14 text-center shadow-xs">
-      <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-neutral-300 bg-white px-6 py-14 text-center shadow-xs">
+      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-[#FFE600] text-black border border-black/15 shadow-2xs">
         <svg
-          className="h-8 w-8 text-indigo-500"
+          className="h-7 w-7 text-neutral-950"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.5"
+          strokeWidth="2"
           viewBox="0 0 24 24"
         >
           <path
@@ -24,11 +24,11 @@ export function EmptyState({ onReset, isCatalogEmpty = false }) {
         </svg>
       </div>
 
-      <h3 className="text-lg font-bold text-slate-800">
+      <h3 className="text-lg font-black text-neutral-950 tracking-tight uppercase">
         {isCatalogEmpty ? 'No Events Currently Scheduled' : 'No upcoming events found'}
       </h3>
 
-      <p className="mt-1.5 max-w-md text-sm text-slate-500">
+      <p className="mt-1.5 max-w-md text-xs sm:text-sm text-neutral-600 leading-relaxed">
         {isCatalogEmpty
           ? 'There are currently no published campus events in the catalog. Check back soon for new workshops and activities.'
           : 'There are no events matching your search keyword or selected category filter. Try clearing filters to view all scheduled events.'}
@@ -38,13 +38,13 @@ export function EmptyState({ onReset, isCatalogEmpty = false }) {
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <button
             onClick={onReset}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#FFE600] hover:bg-[#F2DC00] px-4 py-2 text-xs font-black text-black border border-black/20 shadow-xs transition-all cursor-pointer"
           >
             <svg
               className="h-4 w-4"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2"
+              strokeWidth="2.5"
               viewBox="0 0 24 24"
             >
               <path
