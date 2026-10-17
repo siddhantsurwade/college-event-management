@@ -71,12 +71,6 @@ export function WorkshopIllustration({ className = 'w-full h-full' }) {
       {/* Connecting telemetry line */}
       <path d="M 116 88 L 180 88 C 195 88 200 60 215 60" stroke="#315BFF" strokeWidth="2" strokeDasharray="5 4" fill="none" />
       <circle cx="180" cy="88" r="4" fill="#315BFF" />
-
-      {/* Editorial category tag stamp */}
-      <g transform="translate(24, 26)">
-        <rect width="90" height="22" rx="6" fill="#FFFFFF" stroke="#E8E1D8" strokeWidth="1" />
-        <text x="10" y="15" fill="#315BFF" fontSize="10" fontFamily="sans-serif" fontWeight="800" letterSpacing="0.08em">WORKSHOP</text>
-      </g>
     </svg>
   )
 }
@@ -100,12 +94,6 @@ export function SportsIllustration({ className = 'w-full h-full' }) {
       <path d="M -20 180 C 100 50 240 230 460 70" stroke="#315BFF" strokeWidth="4" strokeOpacity="0.25" fill="none" />
       <path d="M 0 180 C 120 60 260 240 480 80" stroke="#FF6B4A" strokeWidth="2" strokeDasharray="8 6" fill="none" />
 
-      {/* Left side category stamp */}
-      <g transform="translate(24, 26)">
-        <rect width="78" height="22" rx="6" fill="#FFFFFF" stroke="#E8E1D8" strokeWidth="1" />
-        <text x="10" y="15" fill="#FF6B4A" fontSize="10" fontFamily="sans-serif" fontWeight="800" letterSpacing="0.08em">SPORTS</text>
-      </g>
-
       {/* Right Graphic: Dynamic Athletic Emblem */}
       <circle cx="310" cy="88" r="54" fill="#FF6B4A" />
       <circle cx="310" cy="88" r="44" stroke="#FFFFFF" strokeWidth="3" strokeDasharray="8 5" fill="none" />
@@ -128,9 +116,9 @@ export function SportsIllustration({ className = 'w-full h-full' }) {
         <line x1="94" y1="20" x2="94" y2="64" stroke="#383943" strokeOpacity="0.2" strokeWidth="1.5" />
         <line x1="55" y1="20" x2="55" y2="64" stroke="#FF6B4A" strokeWidth="2" />
         <circle cx="55" cy="42" r="12" stroke="#315BFF" strokeWidth="1.5" fill="none" />
-        {/* Match live pill */}
-        <rect x="28" y="55" width="54" height="18" rx="5" fill="#17181D" />
-        <text x="36" y="67" fill="#FFFFFF" fontSize="8" fontFamily="sans-serif" fontWeight="bold">MATCH</text>
+        {/* Athletic center pill */}
+        <rect x="30" y="55" width="50" height="18" rx="5" fill="#17181D" />
+        <circle cx="55" cy="64" r="3" fill="#FF6B4A" />
       </g>
 
       {/* Small energetic stars / motion chevrons */}
@@ -157,12 +145,6 @@ export function VolunteeringIllustration({ className = 'w-full h-full' }) {
       {/* Organic circular warmth zones */}
       <circle cx="340" cy="120" r="110" fill="#059669" fillOpacity="0.08" />
       <circle cx="40" cy="30" r="80" fill="#FF6B4A" fillOpacity="0.08" />
-
-      {/* Category stamp */}
-      <g transform="translate(24, 26)">
-        <rect width="112" height="22" rx="6" fill="#FFFFFF" stroke="#E8E1D8" strokeWidth="1" />
-        <text x="10" y="15" fill="#059669" fontSize="10" fontFamily="sans-serif" fontWeight="800" letterSpacing="0.08em">NSS VOLUNTEER</text>
-      </g>
 
       {/* Center White Card: Community & Health Card */}
       <g transform="translate(130, 32)">
@@ -222,22 +204,16 @@ export function TechnicalFestIllustration({ className = 'w-full h-full' }) {
       <circle cx="260" cy="90" r="4" fill="#315BFF" />
       <circle cx="140" cy="130" r="4" fill="#315BFF" />
 
-      {/* Category stamp */}
-      <g transform="translate(24, 26)">
-        <rect width="108" height="22" rx="6" fill="#FFFFFF" stroke="#E8E1D8" strokeWidth="1" />
-        <text x="10" y="15" fill="#7C3AED" fontSize="10" fontFamily="sans-serif" fontWeight="800" letterSpacing="0.08em">TECH FEST</text>
-      </g>
-
       {/* Center Innovation Prism Card */}
       <g transform="translate(140, 36)">
         <rect width="145" height="110" rx="14" fill="#FFFFFF" stroke="#E8E1D8" strokeWidth="1.5" />
         
-        {/* Hackathon 24H badge */}
-        <rect x="20" y="20" width="46" height="20" rx="6" fill="#17181D" />
-        <text x="28" y="34" fill="#FFFFFF" fontSize="10" fontFamily="sans-serif" fontWeight="900">24H</text>
+        {/* Generic Tech Fest badge */}
+        <rect x="20" y="20" width="60" height="20" rx="6" fill="#17181D" />
+        <text x="27" y="34" fill="#FFFFFF" fontSize="9" fontFamily="monospace" fontWeight="bold">&lt;code/&gt;</text>
 
-        <rect x="72" y="20" width="54" height="20" rx="6" fill="#EAF0FF" />
-        <text x="78" y="34" fill="#315BFF" fontSize="10" fontFamily="sans-serif" fontWeight="800">SPRINT</text>
+        <rect x="86" y="20" width="46" height="20" rx="6" fill="#EAF0FF" />
+        <text x="94" y="34" fill="#7C3AED" fontSize="9" fontFamily="sans-serif" fontWeight="800">TECH</text>
 
         {/* Code telemetry block */}
         <rect x="20" y="52" width="105" height="6" rx="3" fill="#383943" fillOpacity="0.15" />

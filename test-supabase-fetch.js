@@ -43,8 +43,8 @@ async function testFetch() {
     process.exit(1)
   }
 
-  // Verify no draft or blocked events are returned
-  const hasDraftOrBlocked = data.some((e) => e.status !== 'published' || e.is_blocked)
+  // Verify no draft or blocked events are returned (published and unblocked cancelled are allowed)
+  const hasDraftOrBlocked = data.some((e) => (e.status !== 'published' && e.status !== 'cancelled') || e.is_blocked)
   if (hasDraftOrBlocked) {
     console.error('Security Failure: Draft or blocked event leaked!')
     process.exit(1)

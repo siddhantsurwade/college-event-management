@@ -228,8 +228,8 @@ async function run() {
     .eq('id', testEventId)
 
   assert(
-    Boolean(blockErr && (blockErr.message.includes('moderation block') || blockErr.code === 'P0001')),
-    'Organizer cannot alter is_blocked status (blocked by trigger)',
+    Boolean(blockErr && (blockErr.message.includes('moderation') || blockErr.message.includes('row-level security') || blockErr.code === 'P0001' || blockErr.code === '42501')),
+    'Organizer cannot alter is_blocked status (blocked by trigger or RLS)',
     blockErr?.message
   )
 

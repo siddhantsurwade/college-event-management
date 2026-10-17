@@ -218,7 +218,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFF8F0] text-[#383943] antialiased">
+    <div className="min-h-screen flex flex-col bg-[#FFF8F0] text-[#383943] antialiased overflow-x-hidden">
       {/* Top Navigation Bar */}
       <Header
         user={authUser}
@@ -231,7 +231,7 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 overflow-x-hidden">
         {/* Loading state for auth session check on refresh */}
         {isAuthChecking && (route === 'dashboard' || route === 'event-new' || route === 'event-edit' || route === 'admin') ? (
           <div className="space-y-6 max-w-4xl mx-auto py-12 animate-pulse">
@@ -309,23 +309,23 @@ export default function App() {
             onCancel={navigateToDashboard}
           />
         ) : publicErrorMessage ? (
-          <div className="rounded-2xl border border-[#151515]/15 bg-white p-8 sm:p-12 text-center shadow-xs max-w-lg mx-auto my-12">
+          <div className="rounded-2xl border border-[#E8E1D8] bg-white p-8 sm:p-12 text-center shadow-xs max-w-lg mx-auto my-12">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-rose-50 text-rose-600 border border-rose-200">
               <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
             </div>
-            <h2 className="text-xl font-black text-[#151515] uppercase tracking-tight">Database Connection Error</h2>
-            <p className="mt-2 text-xs sm:text-sm text-[#151515]/70">
+            <h2 className="text-xl font-black text-[#17181D] uppercase tracking-tight">Database Connection Error</h2>
+            <p className="mt-2 text-xs sm:text-sm text-[#666A75]">
               Could not load events from the campus database.
             </p>
-            <div className="mt-4 rounded-lg bg-[#FFF8EF] border border-[#151515]/10 p-3 text-xs font-mono text-[#151515] text-left overflow-x-auto">
+            <div className="mt-4 rounded-lg bg-[#FFF8F0] border border-[#E8E1D8] p-3 text-xs font-mono text-[#17181D] text-left overflow-x-auto">
               {publicErrorMessage}
             </div>
             <div className="mt-6 flex justify-center">
               <button
                 onClick={handleRetryPublic}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#3155FF] hover:bg-[#2044E8] px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#315BFF] hover:bg-[#2446D8] px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-all cursor-pointer"
               >
                 <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -336,12 +336,12 @@ export default function App() {
           </div>
         ) : isLoadingPublicEvents ? (
           <div className="space-y-6 pb-12 animate-pulse">
-            <div className="h-44 rounded-2xl bg-[#F0E5D8]"></div>
-            <div className="h-10 w-64 rounded-lg bg-[#F0E5D8]"></div>
+            <div className="h-44 rounded-2xl bg-[#E8E1D8]/60"></div>
+            <div className="h-10 w-64 rounded-lg bg-[#E8E1D8]/60"></div>
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="h-80 rounded-2xl bg-[#F0E5D8]"></div>
-              <div className="h-80 rounded-2xl bg-[#F0E5D8]"></div>
-              <div className="h-80 rounded-2xl bg-[#F0E5D8]"></div>
+              <div className="h-80 rounded-2xl bg-[#E8E1D8]/60"></div>
+              <div className="h-80 rounded-2xl bg-[#E8E1D8]/60"></div>
+              <div className="h-80 rounded-2xl bg-[#E8E1D8]/60"></div>
             </div>
           </div>
         ) : route === 'style-preview' ? (

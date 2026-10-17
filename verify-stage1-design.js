@@ -1,4 +1,4 @@
-import { PALETTE, STATUS_DEFINITIONS, CONTRAST_RATIOS } from './src/styles/designTokens.js'
+import { PALETTE, STATUS_DEFINITIONS } from './src/styles/designTokens.js'
 import { parseRoute } from './src/utils/useRouter.js'
 
 console.log('=================================================================')
