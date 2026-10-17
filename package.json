@@ -16,6 +16,7 @@
     "test:milestone4:moderation": "node verify-milestone4-event-moderation.js",
     "test:milestone4:cancel": "node verify-milestone4-event-cancellation.js",
     "register-admin": "node register-admin-account.js",
+    "test:stage1": "node verify-stage1-design.js",
     "preview": "vite preview"
   },
   "dependencies": {

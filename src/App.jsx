@@ -17,6 +17,7 @@ import { OrganizerDashboard } from './components/OrganizerDashboard'
 import { CollegeAdminPanel } from './components/CollegeAdminPanel'
 import { EventForm } from './components/EventForm'
 import { Footer } from './components/Footer'
+import { StylePreviewPage } from './components/StylePreviewPage'
 
 export default function App() {
   const {
@@ -217,7 +218,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFF8EF] text-[#151515] antialiased">
+    <div className="min-h-screen flex flex-col bg-[#FFF8F0] text-[#383943] antialiased">
       {/* Top Navigation Bar */}
       <Header
         user={authUser}
@@ -343,6 +344,8 @@ export default function App() {
               <div className="h-80 rounded-2xl bg-[#F0E5D8]"></div>
             </div>
           </div>
+        ) : route === 'style-preview' ? (
+          <StylePreviewPage onBack={navigateToListing} />
         ) : route === 'event' ? (
           <EventDetail
             event={selectedPublicEvent}

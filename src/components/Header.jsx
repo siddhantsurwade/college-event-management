@@ -51,10 +51,19 @@ export function Header({
         <div className="flex items-center gap-1.5 sm:gap-3">
           <button
             onClick={onLogoClick}
-            className="hidden sm:inline-flex text-xs font-bold text-[#151515]/75 hover:text-[#151515] px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-[#151515]/5 transition-colors cursor-pointer"
+            className="hidden sm:inline-flex text-xs font-bold text-[#17181D]/75 hover:text-[#17181D] px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-[#17181D]/5 transition-colors cursor-pointer"
           >
             All Events
           </button>
+
+          <a
+            href="#/style-preview"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#315BFF] bg-[#EAF0FF] hover:bg-[#315BFF] hover:text-white border border-[#315BFF]/30 px-2.5 sm:px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+            title="Open Stage 1 Electric Campus Style Preview"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[#315BFF] animate-pulse"></span>
+            <span>Style Preview</span>
+          </a>
 
           {user ? (
             <div className="flex items-center gap-1.5 sm:gap-2">

@@ -39,9 +39,14 @@ export function parseRoute() {
     return { route: 'reset-password', eventId: null }
   }
 
-  // 3. Event Detail route (e.g. #/events/event-slug or #events/slug or #slug)
+  // Temporary local style-preview route for Stage 1 design review
+  if (cleanHash === 'style-preview' || cleanHash === 'preview') {
+    return { route: 'style-preview', eventId: null }
+  }
+
+  // 4. Event Detail route (e.g. #/events/event-slug or #events/slug or #slug)
   const eventMatch = cleanHash.match(/^(?:events?\/)?([a-zA-Z0-9_-]+)$/)
-  if (eventMatch && eventMatch[1] && eventMatch[1] !== 'events' && eventMatch[1] !== 'event') {
+  if (eventMatch && eventMatch[1] && eventMatch[1] !== 'events' && eventMatch[1] !== 'event' && eventMatch[1] !== 'style-preview' && eventMatch[1] !== 'preview') {
     return { route: 'event', eventId: eventMatch[1] }
   }
 
@@ -123,6 +128,11 @@ export function useRouter() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
+  const navigateToStylePreview = useCallback(() => {
+    window.location.hash = '#/style-preview'
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
   return {
     route: currentRouteState.route,
     selectedEventId: currentRouteState.eventId,
@@ -134,5 +144,6 @@ export function useRouter() {
     navigateToAdmin,
     navigateToNewEvent,
     navigateToEditEvent,
+    navigateToStylePreview,
   }
 }
