@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 
-export function EventDetail({ event, onBack }) {
+export function EventDetail({ event, onBack, demo = false }) {
   const [copied, setCopied] = useState(false)
 
   // Fallback if event is not found in demo records
@@ -300,6 +300,10 @@ export function EventDetail({ event, onBack }) {
                   This event has been officially cancelled. Registrations, sign-ups, and ticketing are no longer available.
                 </p>
               </div>
+            ) : demo ? (
+              <p className="rounded-xl bg-indigo-50 p-4 text-sm font-medium text-indigo-800">
+                This fictional event is part of the student demo. Registration is disabled.
+              </p>
             ) : event.registrationUrl ? (
               <div className="space-y-4">
                 <p className="text-xs text-slate-600 leading-relaxed">

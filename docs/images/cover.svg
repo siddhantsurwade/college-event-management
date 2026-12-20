@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 252" width="1200" height="252" role="img" aria-labelledby="title">
+<title id="title">CampusPulse · College events · React  ·  Supabase  ·  PostgreSQL</title>
+<style>
+text{font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;fill:#19181b}
+.tag{font-family:Consolas,monospace;fill:#b7471e}
+.paper{fill:#f8f7f4}
+@media(prefers-color-scheme:dark){text{fill:#fff9f2}.tag{fill:#ff946a}.paper{fill:#191c22}}
+@media(max-width:550px){.tech{font-size:31px}.tag{font-size:30px;letter-spacing:2px}}
+</style>
+<defs><clipPath id="frame"><rect width="1200" height="252" rx="24"/></clipPath>
+<clipPath id="right"><rect width="600" height="252"/></clipPath></defs>
+<g clip-path="url(#frame)">
+<rect width="1200" height="252" class="paper"/>
+<g transform="translate(600 0)" clip-path="url(#right)"><defs><linearGradient id="wall" x2="0%" y2="100%"><stop offset="0.000" stop-color="#ffb461"/><stop offset="1.000" stop-color="#ff7351"/></linearGradient></defs><path fill="url(#wall)" d="M0 0H600V252H0Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(0.000 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(16.364 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(32.727 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(49.091 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(65.455 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(81.818 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(98.182 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(114.545 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(130.909 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(147.273 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(163.636 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(180.000 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(196.364 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(212.727 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(229.091 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(245.455 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(261.818 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(278.182 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(294.545 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(310.909 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(327.273 300 145)" d="M300 145L270 -220H333Z"/><path fill="#ffe9a4" opacity=".19" transform="rotate(343.636 300 145)" d="M300 145L270 -220H333Z"/><defs><pattern id="grain" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><circle cx="2" cy="2" r="1.35" fill="#ac291e"/></pattern></defs><rect width="600" height="252" fill="url(#grain)" opacity="0.16"/><g transform="translate(300 129) rotate(9)">
+<rect x="-172" y="-76" width="344" height="145" rx="10" fill="#253797"/>
+<rect x="-161" y="-66" width="322" height="125" rx="6" fill="none" stroke="#9faffd" stroke-width="2.4"/>
+</g>
+<g transform="translate(294 129) rotate(-10)">
+<path id="paper" d="M-169 -75H84Q96 -49 108 -75H164Q175 -75 175 -63V-17A17 17 0 0 0 175 17V63Q175 75 164 75H108Q96 49 84 75H-169Q-180 75 -180 63V17A17 17 0 0 0 -180 -17V-63Q-180 -75 -169 -75Z" fill="#242133" stroke="#242133" stroke-width="4" transform="translate(4 8)"/>
+<use xlink:href="#paper" x="-4" y="-8" fill="#fff4d6"/>
+<path d="M-169 -75H84Q96 -49 108 -75H164Q175 -75 175 -63V-17A17 17 0 0 0 175 17V63Q175 75 164 75H108Q96 49 84 75H-169Q-180 75 -180 63V17A17 17 0 0 0 -180 -17V-63Q-180 -75 -169 -75Z" fill="#fff3d4" stroke="#252334" stroke-width="4"/>
+<path d="M96 -56V56" stroke-dasharray="7 6" stroke="#252334" stroke-width="2.5"/>
+<rect x="-148" y="-53" width="216" height="34" rx="3" fill="#304abd"/>
+<text x="-40" y="-28" font-size="22" font-weight="700" class="code" text-anchor="middle" fill="#fff6dd" letter-spacing="4">ADMIT ONE</text>
+<g transform="translate(-112 19)"><circle r="33" fill="#ff6f47"/><path d="M0 -25L6 -8L25 -8L10 4L16 22L0 11L-16 22L-10 4L-25 -8L-6 -8Z" fill="#ffefd8"/></g>
+<g fill="#29283c"><rect x="-59" y="-5" width="127" height="11" rx="4"/><rect x="-59" y="16" width="78" height="8" rx="3"/><rect x="-59" y="38" width="100" height="7" rx="3"/><rect x="114" y="-53" width="1" height="104"/><rect x="116.6" y="-53" width="4" height="104"/><rect x="122.19999999999999" y="-53" width="3" height="104"/><rect x="126.79999999999998" y="-53" width="2" height="104"/><rect x="130.39999999999998" y="-53" width="5" height="104"/><rect x="136.99999999999997" y="-53" width="1" height="104"/><rect x="139.59999999999997" y="-53" width="1" height="104"/><rect x="142.19999999999996" y="-53" width="4" height="104"/><rect x="147.79999999999995" y="-53" width="3" height="104"/><rect x="152.39999999999995" y="-53" width="2" height="104"/><rect x="155.99999999999994" y="-53" width="5" height="104"/><rect x="162.59999999999994" y="-53" width="1" height="104"/></g></g><path d="M85 113L56 99M100 95L86 69M524 119L549 103M527 140L561 143" stroke="#34253c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" /><path d="M0 -10Q1 -1 9 0Q1 1 0 10Q-1 1 -9 0Q-1 -1 0 -10" transform="translate(504 49) scale(1.9)" fill="#fffbe6"/><path d="M0 -10Q1 -1 9 0Q1 1 0 10Q-1 1 -9 0Q-1 -1 0 -10" transform="translate(71 197) scale(1.5)" fill="#fffbe6"/><path d="M0 -10Q1 -1 9 0Q1 1 0 10Q-1 1 -9 0Q-1 -1 0 -10" transform="translate(538 201) scale(0.9)" fill="#fffbe6"/>
+</g>
+<g transform="translate(44 37)">
+<rect x="0" y="11" width="11" height="11" rx="2" fill="#ff9c6e"/>
+<rect x="14" y="11" width="11" height="11" rx="2" fill="#dd5126"/>
+<rect x="28" y="-3" width="11" height="11" rx="2" fill="#e97747"/>
+</g>
+<text class="tag" x="103" y="58" font-size="23" letter-spacing="2.8" font-weight="700">COLLEGE EVENTS</text>
+<text x="38" y="155" font-size="78" font-weight="750" letter-spacing="-3.6">CampusPulse</text>
+<text x="44" y="210" class="tech" font-size="28" letter-spacing="-.7">React  ·  Supabase  ·  PostgreSQL</text>
+</g></svg>

@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "demo": "vite --mode demo",
+    "build:demo": "vite build --mode demo --base ./ --outDir dist-demo && node scripts/check-demo.mjs",
     "build": "vite build",
     "lint": "oxlint",
     "test": "node verify-milestone.js && node test-supabase-fetch.js && node verify-database-milestone.js && node verify-milestone3-auth.js && node verify-frontend-milestone3.js",

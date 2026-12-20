@@ -3,7 +3,7 @@ import { CATEGORIES } from '../data/events'
 import { EventCard } from './EventCard'
 import { EmptyState } from './EmptyState'
 
-export function EventList({ events = [], onSelectEvent }) {
+export function EventList({ events = [], onSelectEvent, demo = false }) {
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
 
@@ -46,7 +46,7 @@ export function EventList({ events = [], onSelectEvent }) {
               </span>
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#666A75] bg-white px-2.5 py-1 rounded-full border border-[#E8E1D8]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#315BFF]"></span>
-                Live Portal
+                {demo ? 'Student demo' : 'Live Portal'}
               </span>
             </div>
 
@@ -59,7 +59,9 @@ export function EventList({ events = [], onSelectEvent }) {
 
             {/* Supporting Sentence */}
             <p className="text-sm sm:text-base text-[#383943] leading-relaxed font-normal max-w-xl">
-              Explore upcoming workshops, athletic championships, hackathons, and volunteer drives curated by verified university clubs and departments.
+              {demo
+                ? 'Find a robotics workshop, a badminton match or a volunteer drive. These fictional events are here to explore.'
+                : 'Explore upcoming workshops, athletic championships, hackathons, and volunteer drives curated by verified university clubs and departments.'}
             </p>
           </div>
 
@@ -97,10 +99,10 @@ export function EventList({ events = [], onSelectEvent }) {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-[11px] font-black text-[#17181D] uppercase tracking-wide truncate">
-                    Verified Campus Events
+                    {demo ? 'Explore the calendar' : 'Verified Campus Events'}
                   </div>
                   <div className="text-[10px] text-[#666A75] font-medium">
-                    Registered clubs & faculty chairs
+                    {demo ? 'Choose a category or search by venue' : 'Registered clubs & faculty chairs'}
                   </div>
                 </div>
               </div>
@@ -109,10 +111,10 @@ export function EventList({ events = [], onSelectEvent }) {
               <div className="relative z-10 flex items-center justify-between text-[11px]">
                 <span className="font-bold text-[#666A75] flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-[#059669]"></span>
-                  Live Catalog
+                  {demo ? 'Sample catalog' : 'Live Catalog'}
                 </span>
                 <span className="font-extrabold text-[#315BFF] tracking-tight">
-                  {events.length} {events.length === 1 ? 'Event' : 'Events'} Active
+                  {events.length} {events.length === 1 ? 'Event' : 'Events'}{!demo && ' Active'}
                 </span>
               </div>
             </div>
@@ -137,6 +139,7 @@ export function EventList({ events = [], onSelectEvent }) {
             </div>
             <input
               type="text"
+              aria-label="Search events"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by event title, organizer, or venue..."
@@ -157,12 +160,13 @@ export function EventList({ events = [], onSelectEvent }) {
         </div>
 
         {/* Category Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full max-w-full">
+        <div className="flex flex-wrap items-center gap-2 pb-1">
           {CATEGORIES.map((category) => {
             const isSelected = selectedCategory === category
             return (
               <button
                 key={category}
+                aria-pressed={isSelected}
                 onClick={() => setSelectedCategory(category)}
                 className={`electric-focus rounded-xl px-4 py-1.5 text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                   isSelected
@@ -209,6 +213,7 @@ export function EventList({ events = [], onSelectEvent }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredEvents.map((event) => (
               <EventCard
+                demo={demo}
                 key={event.id}
                 event={event}
                 onSelect={onSelectEvent}

@@ -1,6 +1,7 @@
 import React from 'react'
 
 export function Header({
+  demo = false,
   user = null,
   profile = null,
   onLogoClick,
@@ -56,7 +57,11 @@ export function Header({
             All Events
           </button>
 
-          {user ? (
+          {demo ? (
+            <span className="rounded-full bg-[#EAF0FF] px-3 py-1.5 text-xs font-bold text-[#2446D8]">
+              Sample data
+            </span>
+          ) : user ? (
             <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 onClick={onDashboardClick}

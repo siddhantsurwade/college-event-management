@@ -44,7 +44,7 @@ function getCategoryBadgeStyle(category) {
   }
 }
 
-export function EventCard({ event, onSelect }) {
+export function EventCard({ event, onSelect, demo = false }) {
   const dateBadge = getEventDateBadge(event)
   const posterAsset = event.posterUrl || event.imageUrl || null
   const badgeStyle = getCategoryBadgeStyle(event.category)
@@ -52,7 +52,6 @@ export function EventCard({ event, onSelect }) {
 
   return (
     <article
-      onClick={() => onSelect(event.id)}
       className="group relative flex flex-col rounded-2xl border border-[#E8E1D8] bg-white shadow-2xs hover:shadow-lg hover:border-[#315BFF]/50 transition-all duration-200 cursor-pointer text-left overflow-hidden"
     >
       {/* Top Media Cover (Supports Authentic Posters or Lightweight Category Fallbacks) */}
@@ -95,7 +94,7 @@ export function EventCard({ event, onSelect }) {
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold bg-white/95 text-[#666A75] border border-[#E8E1D8] shadow-2xs">
-              Registration Soon
+              {demo ? 'Sample event' : 'Registration Soon'}
             </span>
           )}
         </div>
@@ -162,12 +161,16 @@ export function EventCard({ event, onSelect }) {
           <span className="text-[11px] font-semibold text-[#666A75] bg-[#FFF8F0] px-2.5 py-1 rounded-md border border-[#E8E1D8] truncate max-w-[140px]">
             {event.venueType || 'Campus Venue'}
           </span>
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#315BFF] group-hover:bg-[#2446D8] text-white text-xs font-bold rounded-xl shadow-xs transition-colors">
+          <button
+            type="button"
+            onClick={() => onSelect(event.id)}
+            aria-label={'View details for ' + event.title}
+            className="after:absolute after:inset-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-offset-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#315BFF] group-hover:bg-[#2446D8] text-white text-xs font-bold rounded-xl shadow-xs transition-colors">
             <span>View Details</span>
             <svg className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M9 5l7 7-7 7" />
             </svg>
-          </span>
+          </button>
         </div>
       </div>
     </article>
